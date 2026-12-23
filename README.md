@@ -9,7 +9,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 <sub>Real calls and timings from a scripted MCP client. The log is shortened: calls after `open_app` addressed windows by id.</sub>
 
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
-- **Fast.** Ready in about 20 ms; a shortcut takes about 1 ms.
+- **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
 - **Cheap in tokens.** Five tool definitions and short text replies, never an image.
 
 ## Tools
@@ -79,9 +79,9 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 | | Median | Max |
 |---|---|---|
-| Process start to `initialize` reply (n=20) | 19.3 ms | 24.4 ms |
-| `switch_window`, list (n=50) | 0.4 ms | 0.6 ms |
-| `press_shortcut` to a window already in front (n=50) | 1.2 ms | 1.8 ms |
+| Process start to `initialize` reply (n=20) | 16.3 ms | 21.4 ms |
+| `switch_window`, list (n=50) | 0.6 ms | 0.9 ms |
+| `press_shortcut` to a window already in front (n=50) | 1.5 ms | 2.1 ms |
 
 ### Need more?
 
