@@ -4,6 +4,10 @@
 
 A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just three tools and plain text.
 
+![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
+
+<sub>Real calls and timings from a scripted MCP client. The log is shortened: calls after `open_app` addressed windows by id.</sub>
+
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes about 1 ms.
 - **Cheap in tokens.** Three tool definitions and short text replies, never an image.
