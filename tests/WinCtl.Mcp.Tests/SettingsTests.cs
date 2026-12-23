@@ -37,6 +37,10 @@ public sealed class SettingsTests(Server server) : IClassFixture<Server>
         }
         finally { Assert.Equal((volume, muted), Level(await Do("sound", ("volume", volume), ("muted", muted)))); }
 
+        var (failed, message) = await server.Call("sound", ("output", "no-such-output-7f3a"));
+        Assert.True(failed);
+        Assert.Contains("No output matches", message);
+
         var current = Outputs(before).Single(o => o.StartsWith("in use  "))[8..];
         var others = Outputs(before).Select(o => o[8..]).Where(o => o != current).ToList();
         // Two outputs can have the same name, and then neither can be named exactly.

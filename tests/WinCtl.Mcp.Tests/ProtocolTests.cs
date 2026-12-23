@@ -51,7 +51,6 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("switch_display", "mode", "third", "first, second, extend or duplicate")]
     [InlineData("media", "action", "dance", "play, pause, next or previous")]
     [InlineData("sound", "volume", 101, "0 to 100")]
-    [InlineData("sound", "output", "no-such-output-7f3a", "No output matches")]
     [InlineData("brightness", "percent", -1, "0 to 100")]
     [InlineData("read_script", "name", "no-such-script-7f3a", "no script named")]
     [InlineData("read_script", "name", "..\\..\\x", "script name")]

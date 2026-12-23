@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using System.Diagnostics;
 using WinCtl.Mcp.Core;
 
 namespace WinCtl.Mcp.Native;
@@ -15,9 +15,15 @@ internal static unsafe class Brightness
         if (!names.Contains(name)) return (name, (int?)-1);
         if (Get(monitor) is not { } range) return (name, null);
         var value = range.Min + (uint)Math.Round((range.Max - range.Min) * percent / 100.0);
-        if (!Retry(() => Win32.SetMonitorBrightness(monitor, value))) return (name, null);
-        Thread.Sleep(100); // Monitors need a moment before they answer again.
-        return (name, Get(monitor)?.Percent);
+        int? now = null;
+        // A monitor can also drop the command itself, so look whether it arrived.
+        for (var i = 0; i < 3 && (now is null || Math.Abs(now.Value - percent) > 1); i++)
+        {
+            if (!Retry(() => Win32.SetMonitorBrightness(monitor, value))) return (name, null);
+            Thread.Sleep(100); // Monitors need a moment before they answer again.
+            now = Get(monitor)?.Percent;
+        }
+        return (name, now);
     }).Where(d => d.Item2 != -1)];
 
     private static (uint Min, uint Max, int Percent)? Get(nint monitor)
@@ -28,15 +34,14 @@ internal static unsafe class Brightness
             : null;
     }
 
-    // The cable protocol is slow and now and then drops an answer.
+    // The cable protocol is slow, and some monitors leave every second question unanswered.
     private static bool Retry(Func<bool> action)
     {
-        for (var i = 0; i < 4; i++)
+        for (var clock = Stopwatch.StartNew(); ; Thread.Sleep(60))
         {
             if (action()) return true;
-            Thread.Sleep(60);
+            if (clock.ElapsedMilliseconds > 2000) return false;
         }
-        return false;
     }
 
     private static List<T> ForEach<T>(Func<string, nint, T> action)
