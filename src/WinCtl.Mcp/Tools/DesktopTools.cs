@@ -26,6 +26,8 @@ internal static class DesktopTools
         McpServerTool.Create(SwitchWindow, new() { Name = "switch_window" }),
         McpServerTool.Create(CloseWindow, new() { Name = "close_window", Destructive = true }),
         McpServerTool.Create(SwitchDisplay, new() { Name = "switch_display" }),
+        McpServerTool.Create(ChangeSound, new() { Name = "sound" }),
+        McpServerTool.Create(ChangeBrightness, new() { Name = "brightness" }),
         McpServerTool.Create(ReadScript, new() { Name = "read_script", ReadOnly = true }),
         McpServerTool.Create(ReplayScript, new() { Name = "replay_script", Destructive = true }),
     ];
@@ -175,6 +177,46 @@ internal static class DesktopTools
         var before = Displays.Mode();
         Displays.Switch(mode);
         return $"{(before == Displays.Mode() ? "Nothing to change" : $"Switched from {before}")}.\n{Displays.Describe()}";
+    });
+
+    [Description("Read or change the PC's sound. Without arguments, nothing changes: it shows the volume, whether it is muted, and the outputs.")]
+    private static string ChangeSound(
+        [Description("0 to 100.")] int? volume = null,
+        [Description("true to mute, false to unmute.")] bool? muted = null,
+        [Description("Name of the output to use, such as Headphones. Part of the name is enough. Volume and mute then apply to it.")] string? output = null) => Run(() =>
+    {
+        if (volume is < 0 or > 100) throw new WinCtlException("The volume must be 0 to 100.");
+        if (!string.IsNullOrWhiteSpace(output))
+        {
+            var outputs = Sound.Outputs();
+            var hits = NameMatcher.Find(outputs, output, o => o.Name);
+            if (hits.Count != 1) throw new WinCtlException($"{(hits.Count == 0 ? $"No output matches '{output}'" : $"'{output}' matches {hits.Count} outputs")}. Nothing was changed. Outputs:\n{string.Join('\n', outputs.Select(o => o.Name))}");
+            if (!hits[0].Default) Sound.Use(hits[0]);
+        }
+        if (volume is { } percent) Sound.SetVolume(percent);
+        if (muted is { } mute) Sound.Mute(mute);
+        var (now, silent) = Sound.Level();
+        return $"Volume: {now}%{(silent ? " (muted)" : "")}\nOutputs:\n{string.Join('\n', Sound.Outputs().Select(o => (o.Default ? "in use  " : "        ") + o.Name))}";
+    });
+
+    [Description("Read or change the brightness of external monitors. Without a percentage, nothing changes. Laptop screens and monitors that do not support it are reported as such.")]
+    private static string ChangeBrightness(
+        [Description("0 to 100.")] int? percent = null,
+        [Description("Name of one display. Default: all displays in use.")] string? display = null) => Run(() =>
+    {
+        if (percent is < 0 or > 100) throw new WinCtlException("The brightness must be 0 to 100.");
+        var displays = Brightness.Read();
+        if (!string.IsNullOrWhiteSpace(display))
+        {
+            var hits = NameMatcher.Find(displays, display, d => d.Name);
+            if (hits.Count == 0) throw new WinCtlException($"No display in use matches '{display}'. Nothing was changed. Displays:\n{string.Join('\n', displays.Select(d => d.Name))}");
+            displays = [.. hits];
+        }
+        if (percent is { } wanted) displays = Brightness.Set(wanted, [.. displays.Select(d => d.Name)]);
+        if (displays.Count == 0) throw new WinCtlException("Windows found no display that it can ask.");
+        var lines = string.Join('\n', displays.Select(d => $"{d.Name}: {(d.Percent is { } p ? $"{p}%" : "does not support this, or did not answer")}"));
+        if (percent is not null && !displays.Exists(d => d.Percent is not null)) throw new WinCtlException($"The brightness was not changed.\n{lines}");
+        return lines;
     });
 
     [Description("Read a script that the user recorded, before replaying it. Without a name, list the scripts. Recording is up to the user: winctl-lite record <name> in a terminal.")]

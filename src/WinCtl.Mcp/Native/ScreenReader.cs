@@ -17,10 +17,11 @@ internal static unsafe partial class ScreenReader
     private const int ElementFromHandle = 6, ControlViewCondition = 18, CreateCacheRequest = 20; // IUIAutomation
     private const int AddProperty = 3; // IUIAutomationCacheRequest
     private const int ArrayLength = 3, ArrayItem = 4; // IUIAutomationElementArray
-    private const int FindAllBuildCache = 8, CachedIsEnabled = 60, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
+    private const int FindAllBuildCache = 8, CachedValue = 12, CachedIsEnabled = 60, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
     internal const int CachedControlType = 53, CachedName = 55, CachedAutomationId = 61;
 
-    private static readonly int[] Properties = [30001, 30003, 30005, 30010, 30011, 30022];
+    private const int ToggleState = 30086;
+    private static readonly int[] Properties = [30001, 30003, 30005, 30010, 30011, 30022, ToggleState];
 
     private static readonly Dictionary<int, string> Kinds = new()
     {
@@ -96,7 +97,17 @@ internal static unsafe partial class ScreenReader
         var name = Text(element, CachedName);
         var id = Text(element, CachedAutomationId);
         if (name.Length == 0 && (id.Length == 0 || kind == "text")) return null;
-        return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY);
+        return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY, IsOn(element));
+    }
+
+    private static bool? IsOn(nint element)
+    {
+        var value = stackalloc long[3]; // VARIANT: its type, then the number
+        value[0] = value[1] = value[2] = 0;
+        if (((delegate* unmanaged<nint, int, long*, int>)Method(element, CachedValue))(element, ToggleState, value) < 0) return null;
+        // Other types hold no switch; an interface pointer means "not supported" and has to be released.
+        if ((ushort)value[0] == 13) Free((nint)value[1]);
+        return (ushort)value[0] == 3 ? (int)value[1] switch { 0 => false, 1 => true, _ => null } : null;
     }
 
     internal static string Text(nint element, int method)

@@ -121,10 +121,42 @@ internal static unsafe partial class Win32
     internal struct DisplayTarget { public long Adapter; public uint Id; public uint Mode; public uint Technology; public uint Rotation; public uint Scaling; public ulong Refresh; public uint ScanLine; public int Available; public uint Status; }
     /// <summary>DISPLAYCONFIG_PATH_INFO: one possible link from the graphics card to a display.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 72)]
-    internal struct DisplayPath { [FieldOffset(20)] public DisplayTarget Target; [FieldOffset(68)] public uint Flags; }
+    internal struct DisplayPath { [FieldOffset(0)] public long SourceAdapter; [FieldOffset(8)] public uint SourceId; [FieldOffset(20)] public DisplayTarget Target; [FieldOffset(68)] public uint Flags; }
     /// <summary>DISPLAYCONFIG_TARGET_DEVICE_NAME</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal struct DisplayName { public uint Type; public uint Size; public long Adapter; public uint Id; public uint Flags; public uint Technology; public uint Edid; public uint Connector; public fixed char Friendly[64]; public fixed char Device[128]; }
+
+    /// <summary>DISPLAYCONFIG_SOURCE_DEVICE_NAME: the desktop area, such as \\.\DISPLAY1.</summary>
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal struct ScreenName { public uint Type; public uint Size; public long Adapter; public uint Id; public fixed char Device[32]; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MonitorInfo { public uint Size; public Rect Monitor; public Rect Work; public uint Flags; public fixed char Device[32]; }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    internal struct PhysicalMonitor { public nint Handle; public fixed char Description[128]; }
+
+    [LibraryImport("user32", EntryPoint = "DisplayConfigGetDeviceInfo")]
+    internal static partial int DisplayConfigGetScreenName(ScreenName* name);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumDisplayMonitors(nint dc, nint clip, delegate* unmanaged<nint, nint, nint, nint, int> callback, nint param);
+    [LibraryImport("user32", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetMonitorInfo(nint monitor, MonitorInfo* info);
+    [LibraryImport("dxva2")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetNumberOfPhysicalMonitorsFromHMONITOR(nint monitor, out uint count);
+    [LibraryImport("dxva2")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetPhysicalMonitorsFromHMONITOR(nint monitor, uint count, PhysicalMonitor* monitors);
+    [LibraryImport("dxva2")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DestroyPhysicalMonitors(uint count, PhysicalMonitor* monitors);
+    [LibraryImport("dxva2")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetMonitorBrightness(nint monitor, out uint min, out uint now, out uint max);
+    [LibraryImport("dxva2")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetMonitorBrightness(nint monitor, uint value);
 
     [LibraryImport("user32")]
     internal static partial int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);

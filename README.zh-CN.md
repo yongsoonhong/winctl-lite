@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有九个工具，只返回文字。
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有十一个工具，只返回文字。
 
 ![演示：打开计算器，算 7 × 6，打开字符映射表，切回计算器并关闭字符映射表](docs/demo.gif)
 
@@ -10,7 +10,7 @@
 
 - **单个文件：**8 MB 的原生 exe，不用装 Python、Node 或 .NET 运行时。
 - **快：**约 20 ms 启动，按一次快捷键不到 2 ms。
-- **省 token：**只有九个工具定义和简短的文字结果，不传图片。
+- **省 token：**只有十一个工具定义和简短的文字结果，不传图片。
 
 ## 工具
 
@@ -23,6 +23,8 @@
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
 | `close_window(query)` | 关闭一个窗口，相当于点右上角的 X。程序仍可提示保存，不会强制结束。 | `Notepad` |
 | `switch_display(mode?)` | 切换显示器：只用第一个（`first`）、只用第二个（`second`）、扩展（`extend`）或复制（`duplicate`），等于 `Win+P`。不传参数只显示现状，不做改动。 | `second` |
+| `sound(volume?, muted?, output?)` | 调音量、静音，或换到别的音箱、耳机。不传参数时显示这三项的现状。 | `30`、`true`、`Headphones` |
+| `brightness(percent?, display?)` | 调外接显示器的亮度。不传百分比时只显示现状。 | `60` |
 | `read_script(name?)` | 查看你录好的脚本。不传名字就列出全部。 | `周报` |
 | `replay_script(name, version, from_line?)` | 重放脚本，发现和录制时不一样就停下。 | `周报` |
 
@@ -110,6 +112,9 @@ click "Send" at 55,177
 - 如果某个快捷键被别的程序注册为全局快捷键，Windows 会把它交给那个程序，即使你指定了 `window`。
 - 不列出其他虚拟桌面上的窗口。
 - `click` 只能找到程序公开给屏幕阅读器的名字。多数程序和浏览器都有；很多游戏和自绘界面没有，只能用位置点击。
+- 深色模式、夜间模式和勿扰没有专门的工具，因为 Windows 没有给程序提供正式的设置方法。AI 仍然可以在 Windows 自己的面板里点它们，开关会标明是开还是关；步骤写在 [skill](skills/winctl/SKILL.md) 里。
+- `sound` 切换输出设备，用的是 Windows 声音设置背后的接口，微软没有公开说明它。你为通话单独选的耳机不会被改掉。
+- `brightness` 需要显示器支持 DDC/CI，也调不了笔记本自带的屏幕。
 - `switch_display` 不知道接着的显示器有没有开电源。如果没有画面，按 `Win+P` 切回来。接了三台以上时，由 Windows 决定用哪几台。
 - 标点键按美式键盘布局处理。
 - 目前只支持 Windows x64。

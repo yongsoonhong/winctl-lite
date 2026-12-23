@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just nine tools and plain text.
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just eleven tools and plain text.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,7 +10,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
-- **Cheap in tokens.** Nine tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Eleven tool definitions and short text replies, never an image.
 
 ## Tools
 
@@ -23,6 +23,8 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
 | `switch_display(mode?)` | Uses only the `first` display, only the `second`, or both (`extend`, `duplicate`), like `Win+P`. With no mode, shows the displays and changes nothing. | `second` |
+| `sound(volume?, muted?, output?)` | Sets the volume, mutes, or switches to other speakers or headphones. With no arguments, shows all three. | `30`, `true`, `Headphones` |
+| `brightness(percent?, display?)` | Sets the brightness of external monitors. With no percentage, shows it. | `60` |
 | `read_script(name?)` | Shows a script that you recorded, or lists them all. | `weekly report` |
 | `replay_script(name, version, from_line?)` | Replays a script, and stops as soon as something is not as recorded. | `weekly report` |
 
@@ -110,6 +112,9 @@ This server gives an AI your keyboard and mouse. It can do almost anything that 
 - If another program owns a shortcut as a global hotkey, Windows gives it to that program, even when you name a `window`.
 - Windows on other virtual desktops are not listed.
 - `click` finds labels only in apps that publish them for screen readers. Most apps and browsers do; many games and custom interfaces do not, and need a position.
+- Dark mode, night light and Do Not Disturb have no tool, because Windows offers programs no supported way to set them. The AI can still click them in the Windows panels, where switches are listed as on or off; [the skill](skills/winctl/SKILL.md) has the steps.
+- `sound` switches the output through the interface behind Windows' own sound settings, which Microsoft does not document. A headset that you chose for calls stays the device for calls.
+- `brightness` needs a monitor that supports DDC/CI, and does not reach built-in laptop screens.
 - `switch_display` cannot see whether a connected display is switched on. If the picture is gone, press `Win+P`. With three or more displays, Windows decides which ones it uses.
 - Punctuation keys follow the US keyboard layout.
 - Windows x64 only for now.
@@ -136,7 +141,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: nine tools, no screenshots.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: eleven tools, no screenshots.
 
 ## Build and test
 
@@ -150,7 +155,7 @@ dotnet test --filter "Category!=Desktop"
 dotnet test --filter "Category=Desktop"
 ```
 
-The desktop tests open small windows and send real keys and clicks to them, so leave the keyboard and mouse alone while they run. With two displays connected, one test switches through all display modes and back; leave it out with `--filter "Category=Desktop&Displays!=Switch"`. Set `WINCTL_EXE` to the full path of the published exe to test that build.
+The desktop tests open small windows and send real keys and clicks to them, so leave the keyboard and mouse alone while they run. The sound, volume and brightness change for a moment and are put back. With two displays connected, one test switches through all display modes and back; leave it out with `--filter "Category=Desktop&Displays!=Switch"`. Set `WINCTL_EXE` to the full path of the published exe to test that build.
 
 ## License
 

@@ -32,15 +32,51 @@ internal static unsafe class Displays
         foreach (var path in Query(AllPaths, out _))
         {
             if (path.Target.Available == 0) continue;
-            var info = new Win32.DisplayName { Type = 2, Size = (uint)sizeof(Win32.DisplayName), Adapter = path.Target.Adapter, Id = path.Target.Id };
-            if (Win32.DisplayConfigGetDeviceInfo(&info) != 0) continue;
-            var device = new string(info.Device);
-            var name = new string(info.Friendly);
+            if (NameOf(path) is not var (name, device)) continue;
             // The same display is listed once for every output of the graphics card that could drive it.
             var on = (path.Flags & PathActive) != 0 || (displays.TryGetValue(device, out var seen) && seen.On);
-            displays[device] = new(name.Length > 0 ? name : "Built-in or unnamed display", device, on);
+            displays[device] = new(name, device, on);
         }
         return [.. displays.Values];
+    }
+
+    /// <summary>Every part of the desktop with the names of the displays that show it.</summary>
+    public static List<(nint Screen, List<string> Names)> Screens()
+    {
+        var names = new Dictionary<string, List<string>>();
+        foreach (var path in Query(CurrentMode, out _))
+        {
+            var source = new Win32.ScreenName { Type = 1, Size = (uint)sizeof(Win32.ScreenName), Adapter = path.SourceAdapter, Id = path.SourceId };
+            if (Win32.DisplayConfigGetScreenName(&source) != 0 || NameOf(path) is not var (name, _)) continue;
+            var screen = new string(source.Device);
+            if (!names.TryGetValue(screen, out var list)) names[screen] = list = [];
+            list.Add(name);
+        }
+
+        var handles = new List<nint>();
+        var pin = GCHandle.Alloc(handles);
+        try { Win32.EnumDisplayMonitors(0, 0, &Collect, GCHandle.ToIntPtr(pin)); }
+        finally { pin.Free(); }
+        return [.. handles.Select(h =>
+        {
+            var info = new Win32.MonitorInfo { Size = (uint)sizeof(Win32.MonitorInfo) };
+            return (h, Win32.GetMonitorInfo(h, &info) && names.TryGetValue(new string(info.Device), out var found) ? found : []);
+        })];
+    }
+
+    [UnmanagedCallersOnly]
+    private static int Collect(nint monitor, nint dc, nint area, nint param)
+    {
+        ((List<nint>)GCHandle.FromIntPtr(param).Target!).Add(monitor);
+        return 1;
+    }
+
+    private static (string Name, string Device)? NameOf(Win32.DisplayPath path)
+    {
+        var info = new Win32.DisplayName { Type = 2, Size = (uint)sizeof(Win32.DisplayName), Adapter = path.Target.Adapter, Id = path.Target.Id };
+        if (Win32.DisplayConfigGetDeviceInfo(&info) != 0) return null;
+        var name = new string(info.Friendly);
+        return (name.Length > 0 ? name : "Built-in or unnamed display", new string(info.Device));
     }
 
     public static string Describe() =>

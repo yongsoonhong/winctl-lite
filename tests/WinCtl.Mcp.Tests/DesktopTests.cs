@@ -96,6 +96,7 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
             Add("Twin");
             Add("Twin");
             Add("Off", enabled: false);
+            form.Controls.Add(new CheckBox { Text = "Gift wrap", Checked = true, Left = 120, Top = 60, AutoSize = true });
             form.Controls.Add(new Label { Text = "Total: 42", Left = 10, Top = 60, AutoSize = true });
         });
         var cursor = Cursor.Position;
@@ -125,6 +126,7 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
             var list = await Click(false);
             Assert.Contains("button \"Save as\" at ", list);
             Assert.Contains("Total: 42", list);
+            Assert.Contains("checkbox \"Gift wrap\" (on)", list);
             Assert.DoesNotContain("\"Off\"", list);
 
             var position = System.Text.RegularExpressions.Regex.Match(twins, @"at (\d+),(\d+)");

@@ -1,9 +1,9 @@
 namespace WinCtl.Mcp.Core;
 
-/// <summary>A named thing on screen, such as a button. The position is its center, measured from the window's top-left corner.</summary>
-public sealed record ScreenItem(string Kind, string Name, string AutomationId, int X, int Y)
+/// <summary>A named thing on screen, such as a button. On is for switches and checkboxes. The position is its center, measured from the window's top-left corner.</summary>
+public sealed record ScreenItem(string Kind, string Name, string AutomationId, int X, int Y, bool? On = null)
 {
-    public override string ToString() => $"{Kind} \"{(Name.Length <= 80 ? Name : Name[..79] + "…")}\" at {X},{Y}";
+    public override string ToString() => $"{Kind} \"{(Name.Length <= 80 ? Name : Name[..79] + "…")}\"{(On is { } on ? on ? " (on)" : " (off)" : "")} at {X},{Y}";
 
     /// <summary>
     /// For replays: only the exact label counts, because a similar one may be a different button. If several have it,
