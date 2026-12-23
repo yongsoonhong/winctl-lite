@@ -18,7 +18,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 |---|---|---|
 | `press_shortcut(keys, window?)` | Presses a shortcut. With `window`, it brings that window to the front first and sends nothing if that fails. | `Ctrl+Shift+Space` |
 | `type_text(text, window?, enter?)` | Types text in any language at the cursor, and presses Enter if asked. It stops if another window comes to the front. | `你好, world` |
-| `click(name?, x?, y?, window?, button?)` | Clicks a control by its label, or by position. With neither, lists the controls. Left, right or double click. | `Save` |
+| `click(name?, x?, y?, window?, button?)` | Clicks a control by its label, or by position. With neither, lists the controls and the text on screen. Left, right or double click. | `Save` |
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
@@ -53,7 +53,7 @@ The exe is not code-signed, so SmartScreen may warn about it. You can compare it
 This server gives an AI your keyboard. Keep your client's approval prompts on for `press_shortcut`, `type_text`, `click`, `open_app` and `close_window` unless you trust the task.
 
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
-- Window titles, and the labels that `click` lists, are sent to the AI client. They can contain private text.
+- Window titles, and the labels and text that `click` lists, are sent to the AI client. They can contain private text.
 - The server makes no network connections and writes no files.
 
 ## Limits

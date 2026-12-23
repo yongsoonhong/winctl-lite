@@ -71,7 +71,7 @@ internal static class DesktopTools
         return $"Typed {text.Length - (enter ? 1 : 0)} characters{(enter ? " and pressed Enter" : "")} in {target.Process} \"{target.Title}\".";
     });
 
-    [Description("Click a button, link, menu item or other control by its label. Without a name or position, list what can be clicked in the window. No screenshot is needed.")]
+    [Description("Click a button, link, menu item or other control by its label. Without a name or position, nothing is clicked: it lists the controls and the text in the window, which is also the way to read the screen or check a result.")]
     private static string Click(
         [Description("The label, such as Save. Part of a label is enough if only one control matches.")] string? name = null,
         [Description("Position from the window's left edge in pixels, as shown in the list. Use with y instead of name.")] int? x = null,
@@ -88,17 +88,16 @@ internal static class DesktopTools
             var shown = string.IsNullOrWhiteSpace(window) ? Windows.Foreground() : Windows.Resolve(window.Trim());
             if (shown is null) throw new WinCtlException("No window is in front.");
             if (shown.Minimized) Windows.Activate(shown);
-            var controls = Read(shown, items => items.Count > 5, patienceMs: 700).Where(i => i.Kind != "text").ToList();
-            return $"{controls.Count} controls in {shown.Process} \"{shown.Title}\":\n" + string.Join('\n', controls.Take(150))
-                + (controls.Count > 150 ? "\n(only the first 150 are shown; click others by name)" : "");
+            return $"{shown.Process} \"{shown.Title}\"\n" + Show(Read(shown, items => items.Count > 5, patienceMs: 700), 150);
         }
 
         var target = Target(window) ?? throw new WinCtlException("No window is in front.");
         var label = $"{x},{y}";
         if (x is null)
         {
-            var hits = ScreenItem.Find(Read(target, items => ScreenItem.Find(items, name!).Count > 0), name!);
-            if (hits.Count == 0) throw new WinCtlException($"Nothing in \"{target.Title}\" is labelled '{name}'. Call click without a name to list the controls. Some apps do not publish their labels.");
+            var items = Read(target, found => ScreenItem.Find(found, name!).Count > 0);
+            var hits = ScreenItem.Find(items, name!);
+            if (hits.Count == 0) throw new WinCtlException($"Nothing in \"{target.Title}\" is labelled '{name}'. Nothing was clicked. Some apps do not publish their labels. This is what it shows:\n{Show(items, 60)}");
             if (hits.Count > 1) throw new WinCtlException($"'{name}' matches {hits.Count} controls. Nothing was clicked. Use x and y:\n{string.Join('\n', hits.Take(20))}");
             (x, y, label) = (hits[0].X, hits[0].Y, hits[0].ToString());
         }
@@ -110,6 +109,16 @@ internal static class DesktopTools
         Thread.Sleep(80); // Lets the app react, so that text typed next lands in the box just clicked.
         return $"{button switch { "right" => "Right-clicked", "double" => "Double-clicked", _ => "Clicked" }} {label} in {target.Process} \"{target.Title}\".";
     });
+
+    private static string Show(List<ScreenItem> items, int limit)
+    {
+        var controls = items.Where(i => i.Kind != "text").ToList();
+        var text = items.Where(i => i.Kind == "text").Select(i => i.Name).Distinct().ToList();
+        return $"Controls ({controls.Count}):\n{string.Join('\n', controls.Take(limit))}"
+            + (controls.Count > limit ? $"\n... and {controls.Count - limit} more; click them by name" : "")
+            + (text.Count == 0 ? "" : $"\nText ({text.Count}):\n{string.Join('\n', text.Take(limit).Select(t => t.Length <= 200 ? t : t[..199] + "…"))}")
+            + (text.Count > limit ? $"\n... and {text.Count - limit} more" : "");
+    }
 
     /// <summary>
     /// Reads the controls, waiting briefly until they are ready: browsers publish a page only after the first request,

@@ -18,7 +18,7 @@
 |---|---|---|
 | `press_shortcut(keys, window?)` | 按快捷键。指定 `window` 时会先切到该窗口，切换失败就不按。 | `Ctrl+Shift+Space` |
 | `type_text(text, window?, enter?)` | 在光标处输入任何语言的文字，可选输入后按 Enter。中途有别的窗口跑到最前就停止。 | `你好, world` |
-| `click(name?, x?, y?, window?, button?)` | 按名字或位置点击。两者都不给就列出可点的东西。支持左键、右键、双击。 | `Save` |
+| `click(name?, x?, y?, window?, button?)` | 按名字或位置点击。两者都不给就列出可点的东西和画面上的文字。支持左键、右键、双击。 | `Save` |
 | `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
 | `close_window(query)` | 关闭一个窗口，相当于点右上角的 X。程序仍可提示保存，不会强制结束。 | `Notepad` |
@@ -53,7 +53,7 @@ exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release �
 这个 server 等于把键盘交给 AI。除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app` 和 `close_window` 的确认提示。
 
 - `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
-- 窗口标题和 `click` 列出的名字会发给 AI 客户端，其中可能有私人内容。
+- 窗口标题和 `click` 列出的名字和文字会发给 AI 客户端，其中可能有私人内容。
 - server 不联网，也不写文件。
 
 ## 限制

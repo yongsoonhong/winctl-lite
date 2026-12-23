@@ -95,6 +95,7 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
             Add("Twin");
             Add("Twin");
             Add("Off", enabled: false);
+            form.Controls.Add(new Label { Text = "Total: 42", Left = 10, Top = 60, AutoSize = true });
         });
         var cursor = Cursor.Position;
         try
@@ -114,12 +115,15 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
 
             var twins = await Click(true, ("name", "Twin"));
             Assert.Contains("matches 2 controls", twins);
-            Assert.Contains("labelled 'Off'", await Click(true, ("name", "Off")));
+            var missing = await Click(true, ("name", "Off"));
+            Assert.Contains("labelled 'Off'", missing);
+            Assert.Contains("\"Save as\"", missing);
             Assert.Contains("outside", await Click(true, ("x", -50), ("y", -50)));
             Assert.Empty(clicks);
 
             var list = await Click(false);
             Assert.Contains("button \"Save as\" at ", list);
+            Assert.Contains("Total: 42", list);
             Assert.DoesNotContain("\"Off\"", list);
 
             var position = System.Text.RegularExpressions.Regex.Match(twins, @"at (\d+),(\d+)");
