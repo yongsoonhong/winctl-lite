@@ -74,6 +74,11 @@ internal static unsafe partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool GetTokenInformation(nint token, int kind, out int value, int size, out int needed);
 
+    [LibraryImport("kernel32")]
+    internal static partial ushort GetUserDefaultUILanguage();
+    [LibraryImport("kernel32")]
+    internal static partial int LCIDToLocaleName(uint locale, char* name, int size, uint flags);
+
     [LibraryImport("shell32")]
     internal static partial int SHGetKnownFolderItem(in Guid folder, uint flags, nint token, in Guid iid, out IShellItem item);
 }

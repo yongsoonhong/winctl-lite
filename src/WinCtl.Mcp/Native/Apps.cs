@@ -6,8 +6,6 @@ using WinCtl.Mcp.Core;
 
 namespace WinCtl.Mcp.Native;
 
-internal sealed record AppInfo(string Name, string Id);
-
 internal static class Apps
 {
     private static readonly Guid AppsFolder = new("1e87508d-89c2-42f0-8a7e-645a0f50ca58");
@@ -25,24 +23,37 @@ internal static class Apps
             return Path.GetFileName(name);
         }
 
-        var apps = Installed();
-        var exact = apps.Where(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (exact.Count == 0 && AppPath(name) is { } path)
+        var catalog = new AppCatalog(Installed());
+        var hits = catalog.FindExact(name);
+        if (hits.Count == 0 && AppPath(name) is { } path)
         {
             Launch(path);
             return Path.GetFileName(path);
         }
 
-        // The id also matches, so English names work where Windows shows translated ones.
-        var hits = exact.Count > 0 ? exact : NameMatcher.Find(apps, name, a => a.Name, a => a.Id);
-        if (hits.Count == 0)
-            throw new WinCtlException($"No installed app matches '{name}'. Use its Start menu name or the full path of an .exe file.");
+        if (hits.Count == 0) hits = catalog.Find(name);
+        if (hits.Count == 0) throw new WinCtlException(NotFound(name, catalog.Suggest(name)));
         if (hits.Count > 1)
             throw new WinCtlException($"'{name}' matches {hits.Count} apps. Call again with the full name:\n" + string.Join('\n', hits.Take(20).Select(a => a.Name)));
 
         Launch(@"shell:AppsFolder\" + hits[0].Id);
         return hits[0].Name;
     });
+
+    private static string NotFound(string name, IReadOnlyList<string> similar) =>
+        $"No installed app matches '{name}'. This PC shows app names in {DisplayLanguage}, so try that name, or the full path of an .exe file."
+        + (similar.Count == 0 ? "" : "\nSimilar names: " + string.Join(" | ", similar));
+
+    /// <summary>The language of Windows itself, such as en-US: the one app names are listed in.</summary>
+    public static unsafe string DisplayLanguage
+    {
+        get
+        {
+            var buffer = stackalloc char[85];
+            var length = Win32.LCIDToLocaleName(Win32.GetUserDefaultUILanguage(), buffer, 85, 0);
+            return length > 1 ? new string(buffer, 0, length - 1) : "its display language";
+        }
+    }
 
     // Local .exe files only: no scripts, documents, links or network shares.
     private static string CheckPath(string path)

@@ -14,7 +14,13 @@ internal static class DesktopTools
     public static McpServerPrimitiveCollection<McpServerTool> All() =>
     [
         McpServerTool.Create(PressShortcut, new() { Name = "press_shortcut" }),
-        McpServerTool.Create(OpenApp, new() { Name = "open_app" }),
+        McpServerTool.Create(OpenApp, new()
+        {
+            Name = "open_app",
+            // Naming the language lets the client get the name right on the first call.
+            Description = "Open an installed Windows app by its Start menu name, or a local .exe file by its full path. Waits briefly for its window. "
+                + $"This PC lists app names in {Apps.DisplayLanguage}.",
+        }),
         McpServerTool.Create(SwitchWindow, new() { Name = "switch_window" }),
     ];
 
@@ -33,7 +39,6 @@ internal static class DesktopTools
         return $"Pressed {shortcut.Display}" + (target is null ? "." : $" in {target.Process} \"{target.Title}\".");
     });
 
-    [Description("Open an installed Windows app by its Start menu name, or a local .exe file by its full path. Waits briefly for its window.")]
     private static string OpenApp(
         [Description("Examples: Notepad, Google Chrome, C:\\Tools\\app.exe. Arguments are not supported.")] string name) => Run(() =>
     {

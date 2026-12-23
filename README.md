@@ -20,7 +20,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 
-If a name matches several windows, the server returns the candidates with their ids instead of guessing.
+If a name matches several windows, the server returns the candidates with their ids instead of guessing. App names match on whole words, so `word` never opens *DragonSword*, and common Windows apps can be opened by their English or Chinese name whichever language Windows uses.
 
 ## Install
 
