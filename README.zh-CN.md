@@ -1,0 +1,64 @@
+# winctl-mcp
+
+[English](README.md) | **简体中文**
+
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有三个工具，只返回文字。
+
+- **单个文件：**8 MB 的原生 exe，不用装 Python、Node 或 .NET 运行时。
+- **快：**约 20 ms 启动，按一次快捷键约 1 ms。
+- **省 token：**只有三个工具定义和简短的文字结果，不传图片。
+
+## 工具
+
+| 工具 | 作用 | 例子 |
+|---|---|---|
+| `press_shortcut(keys, window?)` | 按快捷键。指定 `window` 时会先切到该窗口，切换失败就不按。 | `Ctrl+Shift+Space` |
+| `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
+| `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
+
+匹配到多个窗口时，会返回候选和 id，不会乱猜。
+
+## 安装
+
+1. 从 Releases 页面下载 `winctl-mcp.exe`，放到固定位置，例如 `C:\Tools\winctl-mcp.exe`。
+2. 连接 Claude Code：
+
+   ```powershell
+   claude mcp add --scope user winctl -- C:\Tools\winctl-mcp.exe
+   ```
+
+3. 用 `claude mcp list` 检查连接，然后试试：“打开计算器，再切回 Chrome。”
+
+其他 MCP 客户端：
+
+```json
+{
+  "mcpServers": {
+    "winctl": { "command": "C:\\Tools\\winctl-mcp.exe" }
+  }
+}
+```
+
+exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release 上的 SHA-256，或自己编译。
+
+## 安全
+
+这个 server 等于把键盘交给 AI。除非你信任当前任务，否则请保留客户端对 `press_shortcut` 和 `open_app` 的确认提示。
+
+- `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
+- 窗口标题会发给 AI 客户端，其中可能有私人内容。
+- server 不联网，也不写文件。
+
+## 限制
+
+- 不能向管理员权限的窗口发送按键，除非 server 也以管理员身份运行。遇到时会明确报错。
+- Windows 不允许程序发送 `Ctrl+Alt+Delete` 和 `Win+L`。
+- 不列出其他虚拟桌面上的窗口。
+- 标点键按美式键盘布局处理。
+- 目前只支持 Windows x64。
+
+实现原理、实测数据和编译方法见[英文版](README.md#how-it-works)。
+
+## 许可证
+
+[MIT](LICENSE)

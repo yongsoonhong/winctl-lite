@@ -1,0 +1,45 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/WinCtl.Mcp -c Release -r win-x64 -o publish
+      # Desktop tests need a real, unlocked desktop, so they run locally.
+      - run: dotnet test --filter "Category!=Desktop"
+        env:
+          WINCTL_EXE: ${{ github.workspace }}\publish\winctl-mcp.exe
+      - run: (Get-FileHash publish/winctl-mcp.exe).Hash.ToLower() + "  winctl-mcp.exe" | Out-File publish/winctl-mcp.exe.sha256 -Encoding ascii
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winctl-mcp
+          path: |
+            publish/winctl-mcp.exe
+            publish/winctl-mcp.exe.sha256
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: winctl-mcp
+      - run: gh release create "$GITHUB_REF_NAME" winctl-mcp.exe winctl-mcp.exe.sha256 --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

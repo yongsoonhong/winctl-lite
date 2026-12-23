@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WinCtl.Mcp/WinCtl.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WinCtl.Mcp.Tests/WinCtl.Mcp.Tests.csproj" />
+  </Folder>
+</Solution>

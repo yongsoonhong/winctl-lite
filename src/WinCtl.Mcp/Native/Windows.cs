@@ -1,0 +1,146 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using WinCtl.Mcp.Core;
+
+namespace WinCtl.Mcp.Native;
+
+internal sealed record WindowInfo(nint Handle, string Title, string Process, bool Minimized)
+{
+    public string Id => $"0x{Handle:X}";
+    public override string ToString() => $"{Id}  {Process}  \"{Title}\"{(Minimized ? "  (minimized)" : "")}";
+}
+
+internal static unsafe class Windows
+{
+    public static List<WindowInfo> List()
+    {
+        var handles = new List<nint>();
+        var pin = GCHandle.Alloc(handles);
+        try { Win32.EnumWindows(&Collect, GCHandle.ToIntPtr(pin)); }
+        finally { pin.Free(); }
+        return [.. handles.Where(IsSwitchable).Select(Describe)];
+    }
+
+    [UnmanagedCallersOnly]
+    private static int Collect(nint window, nint param)
+    {
+        ((List<nint>)GCHandle.FromIntPtr(param).Target!).Add(window);
+        return 1;
+    }
+
+    /// <summary>Finds exactly one window by id, title or process name, or explains why it cannot.</summary>
+    public static WindowInfo Resolve(string query)
+    {
+        var all = List();
+        if (query.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && nint.TryParse(query.AsSpan(2), NumberStyles.HexNumber, null, out var handle))
+            return all.Find(w => w.Handle == handle) ?? throw new WinCtlException($"No open window has the id {query}.");
+
+        var hits = NameMatcher.Find(all, query, w => w.Title, w => w.Process);
+        return hits.Count switch
+        {
+            1 => hits[0],
+            0 => throw new WinCtlException($"No open window matches '{query}'. Open windows:\n{Format(all)}"),
+            _ => throw new WinCtlException($"'{query}' matches {hits.Count} windows. Call again with one of these ids:\n{Format(hits)}"),
+        };
+    }
+
+    public static string Format(IEnumerable<WindowInfo> windows)
+    {
+        var text = string.Join('\n', windows);
+        return text.Length == 0 ? "(none)" : text;
+    }
+
+    public static void Activate(WindowInfo window)
+    {
+        if (window.Minimized) Win32.ShowWindowAsync(window.Handle, 9 /* SW_RESTORE */);
+
+        var target = Win32.GetLastActivePopup(window.Handle);
+        if (target == 0) target = window.Handle;
+
+        Win32.SetForegroundWindow(target);
+        if (WaitForForeground(window.Handle, 150)) return;
+
+        // Windows only lets the process behind the latest input take the foreground.
+        // An empty mouse event makes that us, without moving the pointer or pressing anything.
+        var nudge = new Win32.Input { Type = Win32.InputMouse };
+        Win32.SendInput(1, &nudge, sizeof(Win32.Input));
+        Win32.SetForegroundWindow(target);
+        if (!WaitForForeground(window.Handle, 500))
+            throw new WinCtlException($"Windows refused to bring \"{window.Title}\" to the front.");
+    }
+
+    private static bool WaitForForeground(nint window, int timeoutMs)
+    {
+        var root = Win32.GetAncestor(window, 3 /* GA_ROOTOWNER */);
+        var clock = Stopwatch.StartNew();
+        do
+        {
+            var current = Win32.GetForegroundWindow();
+            if (current != 0 && (current == window || Win32.GetAncestor(current, 3) == root)) return true;
+            Thread.Sleep(5);
+        } while (clock.ElapsedMilliseconds < timeoutMs);
+        return false;
+    }
+
+    public static WindowInfo? Foreground()
+    {
+        var handle = Win32.GetForegroundWindow();
+        return handle == 0 ? null : Describe(handle);
+    }
+
+    /// <summary>True when the window runs as administrator and we do not: Windows then drops our input silently.</summary>
+    public static bool IsOutOfReach(WindowInfo window)
+    {
+        if (Environment.IsPrivilegedProcess) return false;
+        Win32.GetWindowThreadProcessId(window.Handle, out var pid);
+        var process = Win32.OpenProcess(Win32.ProcessQueryLimitedInformation, false, pid);
+        if (process == 0) return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied;
+        try
+        {
+            if (!Win32.OpenProcessToken(process, Win32.TokenQuery, out var token))
+                return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied;
+            try { return Win32.GetTokenInformation(token, 20 /* TokenElevation */, out var elevated, 4, out _) && elevated != 0; }
+            finally { Win32.CloseHandle(token); }
+        }
+        finally { Win32.CloseHandle(process); }
+    }
+
+    // Roughly the windows that Alt+Tab shows on the current desktop.
+    private static bool IsSwitchable(nint window)
+    {
+        if (!Win32.IsWindowVisible(window) || Title(window).Length == 0) return false;
+        var style = Win32.GetWindowLongPtr(window, -20 /* GWL_EXSTYLE */);
+        var isAppWindow = (style & 0x40000) != 0;
+        if ((style & 0x80) != 0 /* tool window */ || (style & 0x08000000) != 0 /* no activate */) return false;
+        if (Win32.GetWindow(window, 4 /* GW_OWNER */) != 0 && !isAppWindow) return false;
+        // Cloaked: suspended store apps and other virtual desktops.
+        return Win32.DwmGetWindowAttribute(window, 14, out var cloaked, 4) != 0 || cloaked == 0;
+    }
+
+    private static WindowInfo Describe(nint window) =>
+        new(window, Title(window), ProcessName(window), Win32.IsIconic(window));
+
+    private static string Title(nint window)
+    {
+        var buffer = stackalloc char[512];
+        return new string(buffer, 0, Win32.GetWindowText(window, buffer, 512));
+    }
+
+    private static string ProcessName(nint window)
+    {
+        Win32.GetWindowThreadProcessId(window, out var pid);
+        var process = Win32.OpenProcess(Win32.ProcessQueryLimitedInformation, false, pid);
+        if (process == 0) return "unknown";
+        try
+        {
+            var buffer = stackalloc char[1024];
+            uint size = 1024;
+            return Win32.QueryFullProcessImageName(process, 0, buffer, ref size)
+                ? Path.GetFileNameWithoutExtension(new string(buffer, 0, (int)size))
+                : "unknown";
+        }
+        finally { Win32.CloseHandle(process); }
+    }
+}

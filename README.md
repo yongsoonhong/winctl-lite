@@ -1,0 +1,97 @@
+# winctl-mcp
+
+**English** | [简体中文](README.zh-CN.md)
+
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just three tools and plain text.
+
+- **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
+- **Fast.** Ready in about 20 ms; a shortcut takes about 1 ms.
+- **Cheap in tokens.** Three tool definitions and short text replies, never an image.
+
+## Tools
+
+| Tool | What it does | Example |
+|---|---|---|
+| `press_shortcut(keys, window?)` | Presses a shortcut. With `window`, it brings that window to the front first and sends nothing if that fails. | `Ctrl+Shift+Space` |
+| `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
+| `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
+
+If a name matches several windows, the server returns the candidates with their ids instead of guessing.
+
+## Install
+
+1. Download `winctl-mcp.exe` from the Releases page and put it somewhere permanent, such as `C:\Tools\winctl-mcp.exe`.
+2. Connect it to Claude Code:
+
+   ```powershell
+   claude mcp add --scope user winctl -- C:\Tools\winctl-mcp.exe
+   ```
+
+3. Run `claude mcp list` to check the connection, then ask: *"Open Calculator, then switch back to Chrome."*
+
+For other MCP clients:
+
+```json
+{
+  "mcpServers": {
+    "winctl": { "command": "C:\\Tools\\winctl-mcp.exe" }
+  }
+}
+```
+
+The exe is not code-signed, so SmartScreen may warn about it. You can compare its SHA-256 with the one on the release, or build it yourself.
+
+## Security
+
+This server gives an AI your keyboard. Keep your client's approval prompts on for `press_shortcut` and `open_app` unless you trust the task.
+
+- `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
+- Window titles are sent to the AI client, and they can contain private text.
+- The server makes no network connections and writes no files.
+
+## Limits
+
+- It cannot send keys to windows that run as administrator, unless it runs as administrator too. It reports this instead of failing silently.
+- Windows does not let programs send `Ctrl+Alt+Delete` or `Win+L`.
+- Windows on other virtual desktops are not listed.
+- Punctuation keys follow the US keyboard layout.
+- Windows x64 only for now.
+
+## How it works
+
+`src/WinCtl.Mcp` is C# on .NET 10, compiled with Native AOT, using the official [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) over stdio.
+
+- **Shortcuts** go out in one `SendInput` call, so real typing cannot land in the middle. If Windows accepts only part of it, every key is released again, so no modifier stays stuck.
+- **Taking focus.** Windows stops background processes from stealing the foreground. If the first `SetForegroundWindow` is refused, the server sends an empty mouse event, which makes it the source of the latest input, and tries again. It then checks which window is really in front.
+- **Finding apps.** The shell's `AppsFolder` lists desktop and store apps together. It is read through source-generated COM, because classic COM interop does not work with Native AOT.
+- **One at a time.** There is one keyboard and one foreground window, so calls run in sequence.
+
+### Measurements
+
+Published exe, Windows 11, one PC, measured from a Node client over stdio with [`tests/bench/bench.mjs`](tests/bench/bench.mjs):
+
+| | Median | Max |
+|---|---|---|
+| Process start to `initialize` reply (n=20) | 19.3 ms | 24.4 ms |
+| `switch_window`, list (n=50) | 0.4 ms | 0.6 ms |
+| `press_shortcut` to a window already in front (n=50) | 1.2 ms | 1.8 ms |
+
+### Need more?
+
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including clicks and screenshots, and runs on Python. This project stays small on purpose.
+
+## Build and test
+
+You need the .NET 10 SDK and the Visual Studio C++ Build Tools ("Desktop development with C++"). Use PowerShell:
+
+```powershell
+dotnet publish src/WinCtl.Mcp -c Release -r win-x64 -o publish
+dotnet test --filter "Category!=Desktop"
+dotnet test --filter "Category=Desktop"
+```
+
+The desktop tests open two small windows and send real keys to them, so leave the keyboard alone while they run. Set `WINCTL_EXE` to the full path of the published exe to test that build.
+
+## License
+
+[MIT](LICENSE)
