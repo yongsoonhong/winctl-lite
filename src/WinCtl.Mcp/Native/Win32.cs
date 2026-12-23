@@ -117,6 +117,24 @@ internal static unsafe partial class Win32
     [LibraryImport("kernel32")]
     internal static partial int GetApplicationUserModelId(nint process, ref uint length, char* id);
 
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal struct DisplayTarget { public long Adapter; public uint Id; public uint Mode; public uint Technology; public uint Rotation; public uint Scaling; public ulong Refresh; public uint ScanLine; public int Available; public uint Status; }
+    /// <summary>DISPLAYCONFIG_PATH_INFO: one possible link from the graphics card to a display.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 72)]
+    internal struct DisplayPath { [FieldOffset(20)] public DisplayTarget Target; [FieldOffset(68)] public uint Flags; }
+    /// <summary>DISPLAYCONFIG_TARGET_DEVICE_NAME</summary>
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal struct DisplayName { public uint Type; public uint Size; public long Adapter; public uint Id; public uint Flags; public uint Technology; public uint Edid; public uint Connector; public fixed char Friendly[64]; public fixed char Device[128]; }
+
+    [LibraryImport("user32")]
+    internal static partial int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+    [LibraryImport("user32")]
+    internal static partial int QueryDisplayConfig(uint flags, ref uint pathCount, DisplayPath* paths, ref uint modeCount, byte* modes, uint* topology);
+    [LibraryImport("user32")]
+    internal static partial int SetDisplayConfig(uint pathCount, DisplayPath* paths, uint modeCount, byte* modes, uint flags);
+    [LibraryImport("user32")]
+    internal static partial int DisplayConfigGetDeviceInfo(DisplayName* name);
+
     internal const uint ProcessQueryLimitedInformation = 0x1000, TokenQuery = 8;
     internal const int ErrorAccessDenied = 5;
 

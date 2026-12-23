@@ -6,7 +6,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     public async Task Lists_its_tools()
     {
         var tools = await server.Client.ListToolsAsync();
-        Assert.Equal(["click", "close_window", "open_app", "press_shortcut", "read_script", "replay_script", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
+        Assert.Equal(["click", "close_window", "open_app", "press_shortcut", "read_script", "replay_script", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
@@ -48,6 +48,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("type_text", "text", "", "text is empty")]
     [InlineData("type_text", "text", "a\u001bb", "control characters")]
     [InlineData("close_window", "query", " ", "Say which window")]
+    [InlineData("switch_display", "mode", "third", "first, second, extend or duplicate")]
     [InlineData("read_script", "name", "no-such-script-7f3a", "no script named")]
     [InlineData("read_script", "name", "..\\..\\x", "script name")]
     [InlineData("open_app", "name", "no-such-app-7f3a", "No installed app matches")]

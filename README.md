@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just eight tools and plain text.
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just nine tools and plain text.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,7 +10,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
-- **Cheap in tokens.** Eight tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Nine tool definitions and short text replies, never an image.
 
 ## Tools
 
@@ -22,6 +22,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
+| `switch_display(mode?)` | Uses only the `first` display, only the `second`, or both (`extend`, `duplicate`), like `Win+P`. With no mode, shows the displays and changes nothing. | `second` |
 | `read_script(name?)` | Shows a script that you recorded, or lists them all. | `weekly report` |
 | `replay_script(name, version, from_line?)` | Replays a script, and stops as soon as something is not as recorded. | `weekly report` |
 
@@ -109,6 +110,7 @@ This server gives an AI your keyboard and mouse. It can do almost anything that 
 - If another program owns a shortcut as a global hotkey, Windows gives it to that program, even when you name a `window`.
 - Windows on other virtual desktops are not listed.
 - `click` finds labels only in apps that publish them for screen readers. Most apps and browsers do; many games and custom interfaces do not, and need a position.
+- `switch_display` cannot see whether a connected display is switched on. If the picture is gone, press `Win+P`. With three or more displays, Windows decides which ones it uses.
 - Punctuation keys follow the US keyboard layout.
 - Windows x64 only for now.
 
@@ -134,7 +136,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: eight tools, no screenshots.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: nine tools, no screenshots.
 
 ## Build and test
 
@@ -148,7 +150,7 @@ dotnet test --filter "Category!=Desktop"
 dotnet test --filter "Category=Desktop"
 ```
 
-The desktop tests open small windows and send real keys and clicks to them, so leave the keyboard and mouse alone while they run. Set `WINCTL_EXE` to the full path of the published exe to test that build.
+The desktop tests open small windows and send real keys and clicks to them, so leave the keyboard and mouse alone while they run. With two displays connected, one test switches through all display modes and back; leave it out with `--filter "Category=Desktop&Displays!=Switch"`. Set `WINCTL_EXE` to the full path of the published exe to test that build.
 
 ## License
 

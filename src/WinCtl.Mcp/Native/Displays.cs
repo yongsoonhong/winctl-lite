@@ -1,0 +1,88 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using WinCtl.Mcp.Core;
+
+namespace WinCtl.Mcp.Native;
+
+internal sealed record Display(string Name, string Device, bool On);
+
+/// <summary>Reads and changes which displays are in use, like the Win+P menu but through the Windows display API.</summary>
+internal static unsafe class Displays
+{
+    // The four choices of Win+P, with the numbers that Windows gives them.
+    private static readonly Dictionary<string, uint> Modes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["first"] = 1, ["duplicate"] = 2, ["extend"] = 4, ["second"] = 8,
+    };
+
+    private const uint AllPaths = 1, CurrentMode = 4, Apply = 0x80;
+    private const int PathActive = 1;
+
+    /// <summary>The current mode, or "custom" when it is none of the four.</summary>
+    public static string Mode()
+    {
+        Query(CurrentMode, out var mode);
+        return Modes.FirstOrDefault(m => m.Value == mode).Key ?? "custom";
+    }
+
+    /// <summary>The connected displays, each one once.</summary>
+    public static List<Display> Connected()
+    {
+        var displays = new Dictionary<string, Display>();
+        foreach (var path in Query(AllPaths, out _))
+        {
+            if (path.Target.Available == 0) continue;
+            var info = new Win32.DisplayName { Type = 2, Size = (uint)sizeof(Win32.DisplayName), Adapter = path.Target.Adapter, Id = path.Target.Id };
+            if (Win32.DisplayConfigGetDeviceInfo(&info) != 0) continue;
+            var device = new string(info.Device);
+            var name = new string(info.Friendly);
+            // The same display is listed once for every output of the graphics card that could drive it.
+            var on = (path.Flags & PathActive) != 0 || (displays.TryGetValue(device, out var seen) && seen.On);
+            displays[device] = new(name.Length > 0 ? name : "Built-in or unnamed display", device, on);
+        }
+        return [.. displays.Values];
+    }
+
+    public static string Describe() =>
+        $"Mode: {Mode()}\n" + string.Join('\n', Connected().Select(d => $"{(d.On ? "on " : "off")}  {d.Name}"));
+
+    public static void Switch(string mode)
+    {
+        if (!Modes.TryGetValue(mode.Trim(), out var wanted)) throw new WinCtlException("The mode must be first, second, extend or duplicate.");
+        if (Mode().Equals(mode.Trim(), StringComparison.OrdinalIgnoreCase)) return;
+        if (wanted != 1 && Connected().Count < 2) throw new WinCtlException("Windows sees only one display, so nothing was changed. The other one may be off or unplugged.");
+
+        var error = Win32.SetDisplayConfig(0, null, 0, null, Apply | wanted);
+        if (error != 0) throw new WinCtlException($"Windows refused to change the displays (error {error}). The mode is still {Mode()}.");
+
+        var clock = Stopwatch.StartNew();
+        while (!Mode().Equals(mode.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            if (clock.ElapsedMilliseconds > 5000) throw new WinCtlException($"Windows accepted the change, but the mode is now {Mode()}.\n{Describe()}");
+            Thread.Sleep(100);
+        }
+        Thread.Sleep(1000); // Windows moves the open windows a moment later.
+    }
+
+    private static Win32.DisplayPath[] Query(uint flags, out uint mode)
+    {
+        // The displays can change between the two calls.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            uint current = 0;
+            mode = 0;
+            if (Win32.GetDisplayConfigBufferSizes(flags, out var pathCount, out var modeCount) != 0) break;
+            var paths = new Win32.DisplayPath[pathCount];
+            var details = new byte[modeCount * 64]; // DISPLAYCONFIG_MODE_INFO, not used here
+            int error;
+            fixed (Win32.DisplayPath* p = paths)
+            fixed (byte* d = details)
+                error = Win32.QueryDisplayConfig(flags, ref pathCount, p, ref modeCount, d, flags == CurrentMode ? &current : null);
+            if (error == 122 /* buffer too small */) { Thread.Sleep(50); continue; }
+            if (error != 0) break;
+            mode = current;
+            return paths[..(int)pathCount];
+        }
+        throw new WinCtlException("Windows did not tell which displays are connected.");
+    }
+}

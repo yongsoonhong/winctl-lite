@@ -25,6 +25,7 @@ internal static class DesktopTools
         }),
         McpServerTool.Create(SwitchWindow, new() { Name = "switch_window" }),
         McpServerTool.Create(CloseWindow, new() { Name = "close_window", Destructive = true }),
+        McpServerTool.Create(SwitchDisplay, new() { Name = "switch_display" }),
         McpServerTool.Create(ReadScript, new() { Name = "read_script", ReadOnly = true }),
         McpServerTool.Create(ReplayScript, new() { Name = "replay_script", Destructive = true }),
     ];
@@ -164,6 +165,16 @@ internal static class DesktopTools
         var window = Windows.Resolve(query.Trim());
         Windows.Close(window);
         return $"Closed {window.Process} \"{window.Title}\".";
+    });
+
+    [Description("Choose which displays are in use, like the Win+P menu. Without a mode, nothing changes: it shows the connected displays and the current mode. Tell the user before switching, because their screen goes dark for a moment; if they then see nothing, Win+P brings the picture back.")]
+    private static string SwitchDisplay(
+        [Description("first (only the first display), second (only the second), extend (one desktop across both) or duplicate (the same picture on both).")] string? mode = null) => Run(() =>
+    {
+        if (string.IsNullOrWhiteSpace(mode)) return Displays.Describe();
+        var before = Displays.Mode();
+        Displays.Switch(mode);
+        return $"{(before == Displays.Mode() ? "Nothing to change" : $"Switched from {before}")}.\n{Displays.Describe()}";
     });
 
     [Description("Read a script that the user recorded, before replaying it. Without a name, list the scripts. Recording is up to the user: winctl-lite record <name> in a terminal.")]
