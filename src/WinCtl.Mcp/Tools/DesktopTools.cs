@@ -25,6 +25,8 @@ internal static class DesktopTools
         }),
         McpServerTool.Create(SwitchWindow, new() { Name = "switch_window" }),
         McpServerTool.Create(CloseWindow, new() { Name = "close_window", Destructive = true }),
+        McpServerTool.Create(ReadScript, new() { Name = "read_script", ReadOnly = true }),
+        McpServerTool.Create(ReplayScript, new() { Name = "replay_script", Destructive = true }),
     ];
 
     [Description("Press a keyboard shortcut in Windows, such as Ctrl+Shift+Space. It goes to the window in front, or to the given window after bringing it to the front.")]
@@ -41,17 +43,25 @@ internal static class DesktopTools
     private static string OpenApp(
         [Description("Examples: Notepad, Google Chrome, C:\\Tools\\app.exe. Arguments are not supported.")] string name) => Run(() =>
     {
+        var (opened, window) = Open(name);
+        return window is not null
+            ? $"Opened {opened}. New window: {window}"
+            : $"Opened {opened}. No new window appeared within 5 seconds; it may still be loading or may have reused an open window.";
+    });
+
+    internal static (string Name, WindowInfo? Window) Open(string name)
+    {
         var before = Windows.List().Select(w => w.Handle).ToHashSet();
         var opened = Apps.Open(name);
         var clock = Stopwatch.StartNew();
         while (clock.ElapsedMilliseconds < 5000)
         {
             if (Windows.List().Find(w => !before.Contains(w.Handle)) is { } window)
-                return $"Opened {opened}. New window: {window}";
+                return (opened, window);
             Thread.Sleep(50);
         }
-        return $"Opened {opened}. No new window appeared within 5 seconds; it may still be loading or may have reused an open window.";
-    });
+        return (opened, null);
+    }
 
     [Description("Type text, in any language, where the cursor is: in the window in front, or in the given window after bringing it to the front. It does not choose a text box; use a shortcut to focus one if needed.")]
     private static string TypeText(
@@ -110,7 +120,7 @@ internal static class DesktopTools
         return $"{button switch { "right" => "Right-clicked", "double" => "Double-clicked", _ => "Clicked" }} {label} in {target.Process} \"{target.Title}\".";
     });
 
-    private static string Show(List<ScreenItem> items, int limit)
+    internal static string Show(List<ScreenItem> items, int limit)
     {
         var controls = items.Where(i => i.Kind != "text").ToList();
         var text = items.Where(i => i.Kind == "text").Select(i => i.Name).Distinct().ToList();
@@ -124,7 +134,7 @@ internal static class DesktopTools
     /// Reads the controls, waiting briefly until they are ready: browsers publish a page only after the first request,
     /// and until then show just their title bar buttons.
     /// </summary>
-    private static List<ScreenItem> Read(WindowInfo window, Predicate<List<ScreenItem>> ready, int patienceMs = 1500)
+    internal static List<ScreenItem> Read(WindowInfo window, Predicate<List<ScreenItem>> ready, int patienceMs = 1500)
     {
         var clock = Stopwatch.StartNew();
         while (true)
@@ -154,6 +164,30 @@ internal static class DesktopTools
         var window = Windows.Resolve(query.Trim());
         Windows.Close(window);
         return $"Closed {window.Process} \"{window.Title}\".";
+    });
+
+    [Description("Read a script that the user recorded, before replaying it. Without a name, list the scripts. Recording is up to the user: winctl-lite record <name> in a terminal.")]
+    private static string ReadScript(
+        [Description("The script's name.")] string? name = null) => Run(() =>
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return ScriptFolder.Names() is { Count: > 0 } names ? "Scripts:\n" + string.Join('\n', names) : "There are no scripts yet. " + ScriptFolder.HowToRecord;
+        var script = ScriptFolder.Read(name);
+        Script.Parse(script);
+        return $"Version {Script.Version(script)}\n\n{script}";
+    });
+
+    [Description("Replay a script that the user recorded, with real clicks and keys. Read it with read_script first and tell the user what it does. It stops when a window or control is not as recorded, and at steps that only the user can do.")]
+    private static string ReplayScript(
+        [Description("The script's name.")] string name,
+        [Description("The version that read_script showed.")] string version,
+        CancellationToken cancelled,
+        [Description("Continue from this line after a pause or a problem.")] int from_line = 1) => Run(() =>
+    {
+        var script = ScriptFolder.Read(name);
+        if (!Script.Version(script).Equals(version.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new WinCtlException("This is not the script's current version. Nothing was replayed. Read it with read_script first.");
+        return Player.Replay(name.Trim(), script, from_line, cancelled);
     });
 
     /// <summary>The window that input will go to, once it is in front and we are allowed to reach it.</summary>

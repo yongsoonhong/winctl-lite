@@ -17,8 +17,8 @@ internal static unsafe partial class ScreenReader
     private const int ElementFromHandle = 6, ControlViewCondition = 18, CreateCacheRequest = 20; // IUIAutomation
     private const int AddProperty = 3; // IUIAutomationCacheRequest
     private const int ArrayLength = 3, ArrayItem = 4; // IUIAutomationElementArray
-    private const int FindAllBuildCache = 8, CachedControlType = 53, CachedName = 55, CachedIsEnabled = 60,
-        CachedAutomationId = 61, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
+    private const int FindAllBuildCache = 8, CachedIsEnabled = 60, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
+    internal const int CachedControlType = 53, CachedName = 55, CachedAutomationId = 61;
 
     private static readonly int[] Properties = [30001, 30003, 30005, 30010, 30011, 30022];
 
@@ -39,11 +39,9 @@ internal static unsafe partial class ScreenReader
         nint automation = 0, condition = 0, cache = 0;
         try
         {
-            Marshal.ThrowExceptionForHR(CoCreateInstance(AutomationClass, 0, 1 /* in-process */, AutomationInterface, out automation));
+            automation = CreateAutomation();
             Marshal.ThrowExceptionForHR(Get(automation, ControlViewCondition, &condition));
-            Marshal.ThrowExceptionForHR(Get(automation, CreateCacheRequest, &cache));
-            foreach (var property in Properties)
-                Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, int, int>)Method(cache, AddProperty))(cache, property));
+            cache = CreateCache(automation);
 
             foreach (var window in windows)
             {
@@ -70,7 +68,23 @@ internal static unsafe partial class ScreenReader
         return items;
     }
 
-    private static ScreenItem? Describe(nint element, int originX, int originY)
+    internal static nint CreateAutomation()
+    {
+        Marshal.ThrowExceptionForHR(CoCreateInstance(AutomationClass, 0, 1 /* in-process */, AutomationInterface, out var automation));
+        return automation;
+    }
+
+    /// <summary>The list of properties to fetch together with each control.</summary>
+    internal static nint CreateCache(nint automation, params int[] extra)
+    {
+        nint cache = 0;
+        Marshal.ThrowExceptionForHR(Get(automation, CreateCacheRequest, &cache));
+        foreach (var property in Properties.Concat(extra))
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, int, int>)Method(cache, AddProperty))(cache, property));
+        return cache;
+    }
+
+    internal static ScreenItem? Describe(nint element, int originX, int originY)
     {
         int type, enabled, offscreen;
         Win32.Rect box;
@@ -85,7 +99,7 @@ internal static unsafe partial class ScreenReader
         return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY);
     }
 
-    private static string Text(nint element, int method)
+    internal static string Text(nint element, int method)
     {
         nint text = 0;
         if (Get(element, method, &text) < 0 || text == 0) return "";
@@ -93,12 +107,12 @@ internal static unsafe partial class ScreenReader
         finally { Marshal.FreeBSTR(text); }
     }
 
-    private static void* Method(nint instance, int index) => (*(void***)instance)[index];
+    internal static void* Method(nint instance, int index) => (*(void***)instance)[index];
 
-    private static int Get(nint instance, int method, void* value) =>
+    internal static int Get(nint instance, int method, void* value) =>
         ((delegate* unmanaged<nint, void*, int>)Method(instance, method))(instance, value);
 
-    private static void Free(nint instance)
+    internal static void Free(nint instance)
     {
         if (instance != 0) ((delegate* unmanaged<nint, uint>)Method(instance, Release))(instance);
     }

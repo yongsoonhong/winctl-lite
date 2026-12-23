@@ -4,6 +4,7 @@ namespace WinCtl.Mcp.Tests;
 
 /// <summary>Real key presses and window switches, aimed at windows this test owns. Needs an unlocked desktop.</summary>
 [Trait("Category", "Desktop")]
+[Collection("One desktop")] // One keyboard, so never at the same time.
 public sealed class DesktopTests(Server server) : IClassFixture<Server>
 {
     private sealed class TestWindow : Form

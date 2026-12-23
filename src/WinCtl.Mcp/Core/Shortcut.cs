@@ -26,6 +26,15 @@ public sealed record Shortcut(IReadOnlyList<ushort> Keys, string Display)
         ["."] = 0xBE, ["/"] = 0xBF, ["`"] = 0xC0, ["["] = 0xDB, ["\\"] = 0xDC, ["]"] = 0xDD, ["'"] = 0xDE,
     };
 
+    /// <summary>The name that Parse reads for a key, or null for a key that shortcuts cannot use.</summary>
+    public static string? NameOf(ushort vk)
+    {
+        if (vk is >= '0' and <= '9' or >= 'A' and <= 'Z') return ((char)vk).ToString();
+        if (vk is >= 0x70 and <= 0x87) return $"F{vk - 0x70 + 1}";
+        var name = Named.FirstOrDefault(n => n.Value == vk).Key;
+        return name is null ? null : char.ToUpperInvariant(name[0]) + name[1..];
+    }
+
     public static Shortcut Parse(string text)
     {
         if (string.IsNullOrWhiteSpace(text))

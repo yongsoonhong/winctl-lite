@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just six tools and plain text.
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just eight tools and plain text.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,7 +10,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
-- **Cheap in tokens.** Six tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Eight tool definitions and short text replies, never an image.
 
 ## Tools
 
@@ -22,6 +22,8 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
+| `read_script(name?)` | Shows a script that you recorded, or lists them all. | `weekly report` |
+| `replay_script(name, version, from_line?)` | Replays a script, and stops as soon as something is not as recorded. | `weekly report` |
 
 If a name matches several windows, the server returns the candidates with their ids instead of guessing. App names match on whole words, so `word` never opens *DragonSword*, and common Windows apps can be opened by their English or Chinese name whichever language Windows uses.
 
@@ -58,16 +60,47 @@ Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
 
 The exe is not code-signed, so SmartScreen may warn about it. You can compare its SHA-256 with the one on the release, or build it yourself.
 
+## Record once, let the AI replay
+
+Do a task by hand once, and the AI can repeat it. In a terminal:
+
+```powershell
+C:\Tools\winctl-lite.exe record "weekly report"
+```
+
+Press Enter, do the task, then press `Ctrl+Shift+F12`. The result is a text file in `%USERPROFILE%\.winctl-lite\scripts` that you can read and edit:
+
+```text
+open "Calculator"
+window "Calculator" (ApplicationFrameHost)
+click "Seven" at 53,344
+press Enter
+window "Orders - Shop" (msedge)
+type "Hello" in "Notes"
+ask "Type the password or code in 'Password' of \"Orders - Shop\"."
+click "Send" at 55,177
+```
+
+Then tell the AI: *"Replay the winctl script weekly report."* You can also write `wait 2` (seconds), or shorten a window title to the part that stays the same.
+
+- **Only you can start a recording.** It is not an MCP tool, and it refuses to run without a terminal window. It listens to the keyboard and mouse only until you stop it, or for 15 minutes. Some antivirus programs may warn about that.
+- **Passwords are left out.** The replay pauses there and asks you. Some apps do not mark their password boxes, so do not type secrets while recording, and read the script afterwards.
+- **Typed text is read from the text box,** not from the keys, so Chinese input methods work. Where an app does not publish its text, the script asks you to type it.
+- **A replay stops instead of guessing** when a window, a label or the cursor is not where it was. Click another window to stop it yourself.
+- **One approval covers the whole script.** Read it first. The AI must pass the version that it read, so a script that has changed since then does not run.
+- Not recorded: dragging, windows with higher privileges, and which file you opened from the desktop or taskbar.
+
 ## Security
 
 This server gives an AI your keyboard and mouse. It can do almost anything that you can do at the PC, with your accounts and files.
 
 - **Text on screen can trick the AI (prompt injection).** A web page, email, document or window title can contain hidden or fake instructions, such as "open Win+R and run this". The AI may follow them, and this server cannot tell the difference. Be careful with pages and files that you do not trust, and close windows with private or important content first.
 - **Do not run it as administrator,** and do not run your AI client as administrator either. Windows would then let the AI control administrator apps too, and a mistake could change the whole system.
-- **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app` and `close_window` unless you trust the task, and read what will be sent before you allow it.
+- **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app`, `close_window` and `replay_script` unless you trust the task, and read what will be sent before you allow it.
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
 - Window titles, and the labels and text that `click` lists, are sent to the AI client. They can contain private text.
-- The server makes no network connections and writes no files.
+- Scripts are plain text and can contain what you typed. Replay only scripts that you recorded or have read.
+- The program makes no network connections. The only files it writes are the scripts that you record.
 
 ## Limits
 
@@ -101,7 +134,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: six tools, no screenshots.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: eight tools, no screenshots.
 
 ## Build and test
 

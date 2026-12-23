@@ -172,7 +172,7 @@ internal static unsafe class Windows
     }
 
     // The windows that Alt+Tab shows on the current desktop, plus bars that never take focus by themselves.
-    private static bool IsSwitchable(nint window)
+    internal static bool IsSwitchable(nint window)
     {
         if (!Win32.IsWindowVisible(window) || Title(window).Length == 0) return false;
         var style = Win32.GetWindowLongPtr(window, -20 /* GWL_EXSTYLE */);
@@ -183,13 +183,36 @@ internal static unsafe class Windows
         return Win32.DwmGetWindowAttribute(window, 14, out var cloaked, 4) != 0 || cloaked == 0;
     }
 
-    private static WindowInfo Describe(nint window) =>
+    internal static WindowInfo Describe(nint window) =>
         new(window, Title(window), ProcessName(window), Win32.IsIconic(window), IsOutOfReach(window));
 
     private static string Title(nint window)
     {
         var buffer = stackalloc char[512];
         return new string(buffer, 0, Win32.GetWindowText(window, buffer, 512));
+    }
+
+    internal static string ClassName(nint window)
+    {
+        var buffer = stackalloc char[256];
+        return new string(buffer, 0, Win32.GetClassName(window, buffer, 256));
+    }
+
+    /// <summary>The program file of a window, and the app id if it is a packaged (store) app.</summary>
+    internal static (string Path, string AppId) Program(nint window)
+    {
+        Win32.GetWindowThreadProcessId(window, out var pid);
+        var process = Win32.OpenProcess(Win32.ProcessQueryLimitedInformation, false, pid);
+        if (process == 0) return ("", "");
+        try
+        {
+            var buffer = stackalloc char[1024];
+            uint size = 1024;
+            var path = Win32.QueryFullProcessImageName(process, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : "";
+            uint length = 1024;
+            return (path, Win32.GetApplicationUserModelId(process, ref length, buffer) == 0 && length > 1 ? new string(buffer, 0, (int)length - 1) : "");
+        }
+        finally { Win32.CloseHandle(process); }
     }
 
     private static string ProcessName(nint window)

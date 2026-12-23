@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有六个工具，只返回文字。
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有八个工具，只返回文字。
 
 ![演示：打开计算器，算 7 × 6，打开字符映射表，切回计算器并关闭字符映射表](docs/demo.gif)
 
@@ -10,7 +10,7 @@
 
 - **单个文件：**8 MB 的原生 exe，不用装 Python、Node 或 .NET 运行时。
 - **快：**约 20 ms 启动，按一次快捷键不到 2 ms。
-- **省 token：**只有六个工具定义和简短的文字结果，不传图片。
+- **省 token：**只有八个工具定义和简短的文字结果，不传图片。
 
 ## 工具
 
@@ -22,6 +22,8 @@
 | `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
 | `close_window(query)` | 关闭一个窗口，相当于点右上角的 X。程序仍可提示保存，不会强制结束。 | `Notepad` |
+| `read_script(name?)` | 查看你录好的脚本。不传名字就列出全部。 | `周报` |
+| `replay_script(name, version, from_line?)` | 重放脚本，发现和录制时不一样就停下。 | `周报` |
 
 匹配到多个窗口时，会返回候选和 id，不会乱猜。程序名按整个单词匹配，所以 `word` 不会打开 *DragonSword*；常见的 Windows 程序用中文名或英文名都能打开，不管系统是哪种语言。
 
@@ -58,16 +60,47 @@ Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
 
 exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release 上的 SHA-256，或自己编译。
 
+## 录一遍，让 AI 重放
+
+手动做一遍，以后让 AI 照着做。在终端里运行：
+
+```powershell
+C:\Tools\winctl-lite.exe record "周报"
+```
+
+按 Enter 开始，做完后按 `Ctrl+Shift+F12` 停止。脚本是文本文件，保存在 `%USERPROFILE%\.winctl-lite\scripts`，看得懂，也能改：
+
+```text
+open "Calculator"
+window "Calculator" (ApplicationFrameHost)
+click "Seven" at 53,344
+press Enter
+window "Orders - Shop" (msedge)
+type "你好" in "Notes"
+ask "Type the password or code in 'Password' of \"Orders - Shop\"."
+click "Send" at 55,177
+```
+
+然后对 AI 说：“重放 winctl 脚本 周报”。你也可以自己加 `wait 2`（等 2 秒），或把窗口标题缩短成不会变的那部分。
+
+- **只有你能开始录制。**它不是 MCP 工具，没有终端窗口就不会运行。只在录制期间监听键盘和鼠标，最长 15 分钟。有些杀毒软件可能会因此报警。
+- **不录密码。**重放到密码框会停下来让你自己填。有些程序不会标明密码框，所以录制时别输入密码，录完也要看一遍脚本。
+- **文字读自输入框，**不是读按键，所以支持中文输入法。程序不公开文字时，脚本会改为请你自己输入。
+- **对不上就停，不会猜。**窗口、按钮名字或光标位置和录制时不同就停下。点一下别的窗口也能让它停。
+- **一次确认会放行整个脚本，**所以要先看内容。AI 必须带上它读过的版本号，脚本改过就不会运行。
+- 不会录：拖动、权限更高的窗口，以及你从桌面或任务栏打开的是哪个文件。
+
 ## 安全
 
 这个 server 等于把键盘和鼠标交给 AI。你在电脑上能做的事，它几乎都能用你的账号和文件去做。
 
 - **画面上的文字可能骗 AI 操作电脑（提示词注入）。**网页、邮件、文档或窗口标题里可能藏着假指令，例如“按 Win+R 运行这个”。AI 可能会照做，而这个 server 分辨不出来。打开不信任的网页和文件时要小心，并先关掉有私人或重要内容的窗口。
 - **不要用管理员身份运行它，**也不要用管理员身份运行你的 AI 客户端。否则 AI 也能控制管理员程序，一次失误就可能改动整个系统。
-- **保留确认提示。**除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app` 和 `close_window` 的确认提示，允许之前先看清楚要发送什么。
+- **保留确认提示。**除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app`、`close_window` 和 `replay_script` 的确认提示，允许之前先看清楚要发送什么。
 - `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
 - 窗口标题和 `click` 列出的名字和文字会发给 AI 客户端，其中可能有私人内容。
-- server 不联网，也不写文件。
+- 脚本是纯文本，可能包含你输入过的内容。只重放自己录的或看过的脚本。
+- 程序不联网，只会写入你录制的脚本文件。
 
 ## 限制
 

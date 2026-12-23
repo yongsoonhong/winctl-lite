@@ -5,6 +5,14 @@ using WinCtl.Mcp.Tools;
 // Real pixels on every monitor, so that positions from UI Automation and the mouse agree.
 WinCtl.Mcp.Native.Win32.SetProcessDpiAwarenessContext(-4 /* per monitor, v2 */);
 
+// For people, in a terminal. Without arguments, this is an MCP server.
+if (args is ["record", ..]) return RecordCommand.Run(args);
+if (args.Length > 0)
+{
+    Console.Error.WriteLine("winctl-lite is an MCP server: connect it to your AI client. To record a script yourself: winctl-lite record <name>");
+    return 1;
+}
+
 var options = new McpServerOptions
 {
     ServerInfo = new() { Name = "winctl-lite", Version = "0.1.0" },
@@ -19,3 +27,4 @@ var options = new McpServerOptions
 await using var transport = new StdioServerTransport("winctl-lite");
 await using var server = McpServer.Create(transport, options);
 await server.RunAsync();
+return 0;

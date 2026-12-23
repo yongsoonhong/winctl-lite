@@ -6,8 +6,31 @@ using WinCtl.Mcp.Core;
 
 namespace WinCtl.Mcp.Native;
 
+/// <summary>The installed apps as they were at one moment, to name the app behind a window.</summary>
+internal sealed class InstalledApps(IReadOnlyList<AppInfo> apps)
+{
+    /// <summary>A name or path that Apps.Open turns back into this window's app. Null if there is none.</summary>
+    public string? NameOf(WindowInfo window)
+    {
+        var (path, id) = Windows.Program(window.Handle);
+        var catalog = new AppCatalog(apps);
+        var file = Path.GetFileNameWithoutExtension(path);
+        AppInfo?[] candidates =
+        [
+            id.Length > 0 ? apps.FirstOrDefault(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) : null,
+            // Store apps share one host process; their window carries the app's name.
+            window.Process == "ApplicationFrameHost" ? apps.FirstOrDefault(a => a.Name.Equals(window.Title, StringComparison.OrdinalIgnoreCase)) : null,
+            file.Length > 0 && apps.Count(a => a.Executable.Equals(file, StringComparison.OrdinalIgnoreCase)) == 1 ? apps.First(a => a.Executable.Equals(file, StringComparison.OrdinalIgnoreCase)) : null,
+        ];
+        if (Array.Find(candidates, c => c is not null && catalog.FindExact(c.Name).Count == 1) is { } app) return app.Name;
+        return id.Length == 0 && window.Process != "ApplicationFrameHost" && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? path : null;
+    }
+}
+
 internal static class Apps
 {
+    public static InstalledApps Catalog() => OnStaThread(() => new InstalledApps(Installed()));
+
     private static readonly Guid AppsFolder = new("1e87508d-89c2-42f0-8a7e-645a0f50ca58");
     private static readonly Guid EnumItems = new("94f60519-2850-4924-aa5a-d15e84868039");
 

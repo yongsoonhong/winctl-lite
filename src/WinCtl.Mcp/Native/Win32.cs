@@ -49,6 +49,8 @@ internal static unsafe partial class Win32
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool IsIconic(nint window);
+    [LibraryImport("user32", EntryPoint = "GetClassNameW")]
+    internal static partial int GetClassName(nint window, char* name, int max);
     [LibraryImport("user32", EntryPoint = "GetWindowTextW")]
     internal static partial int GetWindowText(nint window, char* text, int max);
     [LibraryImport("user32", EntryPoint = "GetWindowLongPtrW")]
@@ -80,6 +82,40 @@ internal static unsafe partial class Win32
     internal static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
     [LibraryImport("dwmapi")]
     internal static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct KeyboardHook { public uint Vk; public uint Scan; public uint Flags; public uint Time; public nint Extra; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MouseHook { public int X; public int Y; public uint Data; public uint Flags; public uint Time; public nint Extra; }
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Message { public nint Window; public uint Id; public nint WParam; public nint LParam; public uint Time; public Point Point; public uint Private; }
+
+    [LibraryImport("user32", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    internal static partial nint SetWindowsHookEx(int kind, delegate* unmanaged[Stdcall]<int, nint, nint, nint> callback, nint module, uint thread);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnhookWindowsHookEx(nint hook);
+    [LibraryImport("user32")]
+    internal static partial nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
+    [LibraryImport("user32", EntryPoint = "GetMessageW")]
+    internal static partial int GetMessage(Message* message, nint window, uint min, uint max);
+    [LibraryImport("user32", EntryPoint = "PostThreadMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostThreadMessage(uint thread, uint message, nint wParam, nint lParam);
+    [LibraryImport("user32")]
+    internal static partial short GetAsyncKeyState(int vk);
+    [LibraryImport("user32")]
+    internal static partial uint GetDoubleClickTime();
+    [LibraryImport("user32", EntryPoint = "SendMessageTimeoutW")]
+    internal static partial nint SendMessageTimeout(nint window, uint message, nint wParam, nint lParam, uint flags, uint timeoutMs, out nint result);
+    [LibraryImport("imm32")]
+    internal static partial nint ImmGetDefaultIMEWnd(nint window);
+    [LibraryImport("kernel32")]
+    internal static partial uint GetCurrentThreadId();
+    [LibraryImport("kernel32", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint GetModuleHandle(string? name);
+    [LibraryImport("kernel32")]
+    internal static partial int GetApplicationUserModelId(nint process, ref uint length, char* id);
 
     internal const uint ProcessQueryLimitedInformation = 0x1000, TokenQuery = 8;
     internal const int ErrorAccessDenied = 5;
