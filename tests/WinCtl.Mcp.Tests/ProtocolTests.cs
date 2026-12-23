@@ -3,16 +3,18 @@ namespace WinCtl.Mcp.Tests;
 public class ProtocolTests(Server server) : IClassFixture<Server>
 {
     [Fact]
-    public async Task Lists_exactly_three_tools()
+    public async Task Lists_its_tools()
     {
         var tools = await server.Client.ListToolsAsync();
-        Assert.Equal(["open_app", "press_shortcut", "switch_window"], tools.Select(t => t.Name).Order());
+        Assert.Equal(["close_window", "open_app", "press_shortcut", "switch_window"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
     [Theory]
     [InlineData("press_shortcut", "keys", "Ctrl+Banana", "Unknown key 'Banana'")]
     [InlineData("switch_window", "query", "no-such-window-7f3a", "No open window matches")]
+    [InlineData("close_window", "query", "no-such-window-7f3a", "No open window matches")]
+    [InlineData("close_window", "query", " ", "Say which window")]
     [InlineData("open_app", "name", "no-such-app-7f3a", "No installed app matches")]
     [InlineData("open_app", "name", @"C:\Windows\win.ini", "Only .exe files")]
     [InlineData("open_app", "name", @"\\server\share\app.exe", "local .exe")]

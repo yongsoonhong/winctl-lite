@@ -53,6 +53,15 @@ internal static unsafe partial class Win32
     internal static partial bool ShowWindowAsync(nint window, int command);
     [LibraryImport("user32")]
     internal static partial uint GetWindowThreadProcessId(nint window, out uint processId);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindow(nint window);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindowEnabled(nint window);
+    [LibraryImport("user32", EntryPoint = "PostMessageW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
     [LibraryImport("dwmapi")]
     internal static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
 

@@ -71,6 +71,25 @@ internal static unsafe class Windows
             throw new WinCtlException($"Windows refused to bring \"{window.Title}\" to the front.");
     }
 
+    /// <summary>Asks the window to close, like its X button. Never ends the process, so save prompts still appear.</summary>
+    public static void Close(WindowInfo window)
+    {
+        if (IsOutOfReach(window))
+            throw new WinCtlException($"\"{window.Title}\" runs as administrator, so Windows blocks this server from closing it.");
+        if (!Win32.IsWindowEnabled(window.Handle))
+            throw new WinCtlException($"\"{window.Title}\" is waiting for an answer in one of its dialogs. Nothing was closed.");
+        if (!Win32.PostMessage(window.Handle, 0x10 /* WM_CLOSE */, 0, 0) && Win32.IsWindow(window.Handle))
+            throw new WinCtlException($"Windows refused to close \"{window.Title}\".");
+
+        var clock = Stopwatch.StartNew();
+        while (Win32.IsWindow(window.Handle) && Win32.IsWindowVisible(window.Handle))
+        {
+            if (clock.ElapsedMilliseconds > 3000)
+                throw new WinCtlException($"\"{window.Title}\" was asked to close but is still open. It may be asking whether to save; let the user decide.");
+            Thread.Sleep(10);
+        }
+    }
+
     private static bool WaitForForeground(nint window, int timeoutMs)
     {
         var root = Win32.GetAncestor(window, 3 /* GA_ROOTOWNER */);

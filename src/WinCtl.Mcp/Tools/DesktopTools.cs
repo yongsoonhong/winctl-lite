@@ -22,6 +22,7 @@ internal static class DesktopTools
                 + $"This PC lists app names in {Apps.DisplayLanguage}.",
         }),
         McpServerTool.Create(SwitchWindow, new() { Name = "switch_window" }),
+        McpServerTool.Create(CloseWindow, new() { Name = "close_window", Destructive = true }),
     ];
 
     [Description("Press a keyboard shortcut in Windows, such as Ctrl+Shift+Space. It goes to the window in front, or to the given window after bringing it to the front.")]
@@ -62,6 +63,16 @@ internal static class DesktopTools
         var window = Windows.Resolve(query.Trim());
         Windows.Activate(window);
         return $"Switched to {window.Process} \"{window.Title}\".";
+    });
+
+    [Description("Close one window, like clicking its X button. The app may still ask to save, and then the window stays open. Never ends a process by force.")]
+    private static string CloseWindow(
+        [Description("Window title, process name or id from switch_window. Must match exactly one window.")] string query) => Run(() =>
+    {
+        if (string.IsNullOrWhiteSpace(query)) throw new WinCtlException("Say which window to close.");
+        var window = Windows.Resolve(query.Trim());
+        Windows.Close(window);
+        return $"Closed {window.Process} \"{window.Title}\".";
     });
 
     // One desktop, one keyboard: run calls one at a time. McpException messages reach the client.

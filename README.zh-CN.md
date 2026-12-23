@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有三个工具，只返回文字。
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有四个工具，只返回文字。
 
 ![演示：打开计算器，算 7 × 6，打开字符映射表，切回计算器并关闭字符映射表](docs/demo.gif)
 
@@ -10,7 +10,7 @@
 
 - **单个文件：**8 MB 的原生 exe，不用装 Python、Node 或 .NET 运行时。
 - **快：**约 20 ms 启动，按一次快捷键约 1 ms。
-- **省 token：**只有三个工具定义和简短的文字结果，不传图片。
+- **省 token：**只有四个工具定义和简短的文字结果，不传图片。
 
 ## 工具
 
@@ -19,6 +19,7 @@
 | `press_shortcut(keys, window?)` | 按快捷键。指定 `window` 时会先切到该窗口，切换失败就不按。 | `Ctrl+Shift+Space` |
 | `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
+| `close_window(query)` | 关闭一个窗口，相当于点右上角的 X。程序仍可提示保存，不会强制结束。 | `Notepad` |
 
 匹配到多个窗口时，会返回候选和 id，不会乱猜。程序名按整个单词匹配，所以 `word` 不会打开 *DragonSword*；常见的 Windows 程序用中文名或英文名都能打开，不管系统是哪种语言。
 
@@ -47,7 +48,7 @@ exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release �
 
 ## 安全
 
-这个 server 等于把键盘交给 AI。除非你信任当前任务，否则请保留客户端对 `press_shortcut` 和 `open_app` 的确认提示。
+这个 server 等于把键盘交给 AI。除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`open_app` 和 `close_window` 的确认提示。
 
 - `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
 - 窗口标题会发给 AI 客户端，其中可能有私人内容。
@@ -57,6 +58,7 @@ exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release �
 
 - 不能向管理员权限的窗口发送按键，除非 server 也以管理员身份运行。遇到时会明确报错。
 - Windows 不允许程序发送 `Ctrl+Alt+Delete` 和 `Win+L`。
+- 如果某个快捷键被别的程序注册为全局快捷键，Windows 会把它交给那个程序，即使你指定了 `window`。
 - 不列出其他虚拟桌面上的窗口。
 - 标点键按美式键盘布局处理。
 - 目前只支持 Windows x64。
