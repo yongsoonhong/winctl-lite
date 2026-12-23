@@ -14,6 +14,7 @@ internal static class DesktopTools
     public static McpServerPrimitiveCollection<McpServerTool> All() =>
     [
         McpServerTool.Create(PressShortcut, new() { Name = "press_shortcut" }),
+        McpServerTool.Create(TypeText, new() { Name = "type_text" }),
         McpServerTool.Create(OpenApp, new()
         {
             Name = "open_app",
@@ -31,11 +32,7 @@ internal static class DesktopTools
         [Description("Optional window title, process name or id. The keys are sent only if this window is in front.")] string? window = null) => Run(() =>
     {
         var shortcut = Shortcut.Parse(keys);
-        if (!string.IsNullOrWhiteSpace(window)) Windows.Activate(Windows.Resolve(window.Trim()));
-
-        var target = Windows.Foreground();
-        if (target is not null && Windows.IsOutOfReach(target))
-            throw new WinCtlException($"\"{target.Title}\" runs as administrator, so Windows blocks keys from this server.");
+        var target = Target(window);
         Keyboard.Press(shortcut);
         return $"Pressed {shortcut.Display}" + (target is null ? "." : $" in {target.Process} \"{target.Title}\".");
     });
@@ -53,6 +50,24 @@ internal static class DesktopTools
             Thread.Sleep(50);
         }
         return $"Opened {opened}. No new window appeared within 5 seconds; it may still be loading or may have reused an open window.";
+    });
+
+    [Description("Type text, in any language, where the cursor is: in the window in front, or in the given window after bringing it to the front. It does not choose a text box; use a shortcut to focus one if needed.")]
+    private static string TypeText(
+        [Description("The text. A line break presses Enter, which sends the message in many chat apps.")] string text,
+        [Description("Optional window title, process name or id. Nothing is typed unless this window is in front.")] string? window = null,
+        [Description("Press Enter after the text.")] bool enter = false) => Run(() =>
+    {
+        text = text.ReplaceLineEndings("\n");
+        if (text.Length == 0) throw new WinCtlException("The text is empty.");
+        if (text.Any(c => char.IsControl(c) && c is not ('\n' or '\t'))) throw new WinCtlException("The text contains control characters. Use press_shortcut for keys.");
+        if (enter) text += "\n";
+
+        var target = Target(window) ?? throw new WinCtlException("No window is in front, so there is nowhere to type.");
+        var typed = Keyboard.Type(text, () => Windows.IsForeground(target));
+        if (typed < text.Length)
+            throw new WinCtlException($"Stopped after {typed} of {text.Length} characters, because \"{target.Title}\" was no longer in front or Windows blocked the input.");
+        return $"Typed {text.Length - (enter ? 1 : 0)} characters{(enter ? " and pressed Enter" : "")} in {target.Process} \"{target.Title}\".";
     });
 
     [Description("Bring a window to the front, restoring it if minimized. Without a query, list the open windows.")]
@@ -74,6 +89,15 @@ internal static class DesktopTools
         Windows.Close(window);
         return $"Closed {window.Process} \"{window.Title}\".";
     });
+
+    /// <summary>The window that input will go to, once it is in front and we are allowed to reach it.</summary>
+    private static WindowInfo? Target(string? window)
+    {
+        if (!string.IsNullOrWhiteSpace(window)) Windows.Activate(Windows.Resolve(window.Trim()));
+        var target = Windows.Foreground();
+        if (target is not null) Windows.RequireReach(target);
+        return target;
+    }
 
     // One desktop, one keyboard: run calls one at a time. McpException messages reach the client.
     private static string Run(Func<string> action)

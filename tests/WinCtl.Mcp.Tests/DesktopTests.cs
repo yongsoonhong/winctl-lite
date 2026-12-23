@@ -9,14 +9,31 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
     private sealed class TestWindow : Form
     {
         public volatile bool RefuseToClose;
+        public readonly TextBox Box = new() { Multiline = true, AcceptsTab = true, Dock = DockStyle.Fill, Visible = false };
+        private readonly int extraStyle;
         public readonly BlockingCollection<Keys> Pressed = [];
 
-        private TestWindow(string title)
+        private TestWindow(string title, bool textBox, int extraStyle)
         {
+            this.extraStyle = extraStyle;
+            Controls.Add(Box);
+            Box.Visible = textBox;
             Text = title;
             Size = new(420, 160);
             StartPosition = FormStartPosition.CenterScreen;
         }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var p = base.CreateParams;
+                p.ExStyle |= extraStyle;
+                return p;
+            }
+        }
+
+        public string Typed => Invoke(() => Box.Text);
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
@@ -26,16 +43,17 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (Box.Visible) return base.ProcessCmdKey(ref msg, keyData);
             Pressed.Add(keyData);
             return true;
         }
 
-        public static TestWindow Open(string title)
+        public static TestWindow Open(string title, bool textBox = false, int extraStyle = 0)
         {
             var ready = new TaskCompletionSource<TestWindow>();
             var thread = new Thread(() =>
             {
-                var window = new TestWindow(title);
+                var window = new TestWindow(title, textBox, extraStyle);
                 window.Shown += (_, _) => ready.SetResult(window);
                 Application.Run(window);
             });
@@ -55,6 +73,44 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
         public void Set(FormWindowState state) => Invoke(() => WindowState = state);
         public FormWindowState State => Invoke(() => WindowState);
         public void End() => Invoke(Close);
+    }
+
+    [Fact]
+    public async Task Types_any_language_and_presses_enter()
+    {
+        var window = TestWindow.Open($"winctl type {Guid.NewGuid():N}", textBox: true);
+        try
+        {
+            // Longer than one chunk, with an emoji (two UTF-16 units), a tab and a line break.
+            var text = "Hello, 你好 👋\tfirst line\n" + string.Concat(Enumerable.Repeat("去 YouTube 👀 ", 20));
+            var typed = await server.Call("type_text", ("text", text), ("window", window.Text), ("enter", true));
+            Assert.False(typed.Error, typed.Text);
+            var expected = (text + "\n").ReplaceLineEndings("\r\n");
+            for (var i = 0; i < 100 && window.Typed != expected; i++) await Task.Delay(20);
+            Assert.Equal(expected, window.Typed);
+        }
+        finally { window.End(); }
+    }
+
+    [Fact]
+    public async Task Finds_bars_that_never_take_focus_but_not_tool_windows()
+    {
+        var id = Guid.NewGuid().ToString("N")[..8];
+        var bar = TestWindow.Open($"winctl bar {id}", extraStyle: 0x08000000 /* WS_EX_NOACTIVATE */);
+        var tool = TestWindow.Open($"winctl tool {id}", extraStyle: 0x80 /* WS_EX_TOOLWINDOW */);
+        try
+        {
+            var list = await server.Call("switch_window");
+            Assert.Contains(bar.Text, list.Text);
+            Assert.DoesNotContain(tool.Text, list.Text);
+            var switched = await server.Call("switch_window", ("query", bar.Text));
+            Assert.False(switched.Error, switched.Text);
+        }
+        finally
+        {
+            bar.End();
+            tool.End();
+        }
     }
 
     [Fact]

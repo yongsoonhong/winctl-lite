@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just four tools and plain text.
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just five tools and plain text.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,13 +10,14 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** An 8 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes about 1 ms.
-- **Cheap in tokens.** Four tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Five tool definitions and short text replies, never an image.
 
 ## Tools
 
 | Tool | What it does | Example |
 |---|---|---|
 | `press_shortcut(keys, window?)` | Presses a shortcut. With `window`, it brings that window to the front first and sends nothing if that fails. | `Ctrl+Shift+Space` |
+| `type_text(text, window?, enter?)` | Types text in any language at the cursor, and presses Enter if asked. It stops if another window comes to the front. | `你好, world` |
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
@@ -48,7 +49,7 @@ The exe is not code-signed, so SmartScreen may warn about it. You can compare it
 
 ## Security
 
-This server gives an AI your keyboard. Keep your client's approval prompts on for `press_shortcut`, `open_app` and `close_window` unless you trust the task.
+This server gives an AI your keyboard. Keep your client's approval prompts on for `press_shortcut`, `type_text`, `open_app` and `close_window` unless you trust the task.
 
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
 - Window titles are sent to the AI client, and they can contain private text.
@@ -56,7 +57,7 @@ This server gives an AI your keyboard. Keep your client's approval prompts on fo
 
 ## Limits
 
-- It cannot send keys to windows that run as administrator, unless it runs as administrator too. It reports this instead of failing silently.
+- It cannot control windows with higher privileges than its own: apps that run as administrator, and some assistants and overlays with UIAccess. Windows blocks this (UIPI), and the server says so instead of failing silently.
 - Windows does not let programs send `Ctrl+Alt+Delete` or `Win+L`.
 - If another program owns a shortcut as a global hotkey, Windows gives it to that program, even when you name a `window`.
 - Windows on other virtual desktops are not listed.

@@ -16,7 +16,7 @@ public sealed class Server : IAsyncLifetime
 
     public async Task DisposeAsync() => await Client.DisposeAsync();
 
-    public async Task<(bool Error, string Text)> Call(string tool, params (string Name, string Value)[] arguments)
+    public async Task<(bool Error, string Text)> Call(string tool, params (string Name, object Value)[] arguments)
     {
         var result = await Client.CallToolAsync(tool, arguments.ToDictionary(a => a.Name, a => (object?)a.Value));
         return (result.IsError == true, string.Join('\n', result.Content.OfType<TextContentBlock>().Select(t => t.Text)));

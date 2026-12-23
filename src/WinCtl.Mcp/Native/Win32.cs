@@ -17,7 +17,7 @@ internal static unsafe partial class Win32
     internal struct Input { public uint Type; public InputUnion Data; }
 
     internal const uint InputMouse = 0, InputKeyboard = 1;
-    internal const uint KeyExtended = 1, KeyUp = 2;
+    internal const uint KeyExtended = 1, KeyUp = 2, KeyUnicode = 4;
 
     [LibraryImport("user32", SetLastError = true)]
     internal static partial uint SendInput(uint count, Input* inputs, int size);
@@ -81,7 +81,13 @@ internal static unsafe partial class Win32
     internal static partial bool OpenProcessToken(nint process, uint access, out nint token);
     [LibraryImport("advapi32")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetTokenInformation(nint token, int kind, out int value, int size, out int needed);
+    internal static partial bool GetTokenInformation(nint token, int kind, void* value, int size, out int needed);
+    [LibraryImport("advapi32")]
+    internal static partial byte* GetSidSubAuthorityCount(nint sid);
+    [LibraryImport("advapi32")]
+    internal static partial uint* GetSidSubAuthority(nint sid, uint index);
+    [LibraryImport("kernel32")]
+    internal static partial nint GetCurrentProcess();
 
     [LibraryImport("kernel32")]
     internal static partial ushort GetUserDefaultUILanguage();

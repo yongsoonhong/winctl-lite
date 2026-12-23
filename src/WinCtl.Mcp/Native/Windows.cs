@@ -74,8 +74,7 @@ internal static unsafe class Windows
     /// <summary>Asks the window to close, like its X button. Never ends the process, so save prompts still appear.</summary>
     public static void Close(WindowInfo window)
     {
-        if (IsOutOfReach(window))
-            throw new WinCtlException($"\"{window.Title}\" runs as administrator, so Windows blocks this server from closing it.");
+        RequireReach(window);
         if (!Win32.IsWindowEnabled(window.Handle))
             throw new WinCtlException($"\"{window.Title}\" is waiting for an answer in one of its dialogs. Nothing was closed.");
         if (!Win32.PostMessage(window.Handle, 0x10 /* WM_CLOSE */, 0, 0) && Win32.IsWindow(window.Handle))
@@ -103,36 +102,51 @@ internal static unsafe class Windows
         return false;
     }
 
+    public static bool IsForeground(WindowInfo window) => WaitForForeground(window.Handle, 0);
+
     public static WindowInfo? Foreground()
     {
         var handle = Win32.GetForegroundWindow();
         return handle == 0 ? null : Describe(handle);
     }
 
-    /// <summary>True when the window runs as administrator and we do not: Windows then drops our input silently.</summary>
-    public static bool IsOutOfReach(WindowInfo window)
+    /// <summary>
+    /// Throws when the window's process has a higher integrity level than this one: administrator apps, and apps with
+    /// UIAccess such as some assistants. Windows (UIPI) then drops our input without telling us.
+    /// </summary>
+    public static void RequireReach(WindowInfo window)
     {
-        if (Environment.IsPrivilegedProcess) return false;
         Win32.GetWindowThreadProcessId(window.Handle, out var pid);
         var process = Win32.OpenProcess(Win32.ProcessQueryLimitedInformation, false, pid);
-        if (process == 0) return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied;
-        try
-        {
-            if (!Win32.OpenProcessToken(process, Win32.TokenQuery, out var token))
-                return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied;
-            try { return Win32.GetTokenInformation(token, 20 /* TokenElevation */, out var elevated, 4, out _) && elevated != 0; }
-            finally { Win32.CloseHandle(token); }
-        }
-        finally { Win32.CloseHandle(process); }
+        var blocked = process == 0
+            ? Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied
+            : IntegrityLevel(process) > IntegrityLevel(Win32.GetCurrentProcess());
+        if (process != 0) Win32.CloseHandle(process);
+        if (blocked)
+            throw new WinCtlException($"{window.Process} \"{window.Title}\" runs with higher privileges than this server, so Windows blocks keys, text and closing. Nothing was sent; the user has to do this step.");
     }
 
-    // Roughly the windows that Alt+Tab shows on the current desktop.
+    private static uint IntegrityLevel(nint process)
+    {
+        if (!Win32.OpenProcessToken(process, Win32.TokenQuery, out var token))
+            return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied ? uint.MaxValue : 0;
+        try
+        {
+            // TOKEN_MANDATORY_LABEL: a pointer to a SID whose last part is the level, followed by the SID itself.
+            var buffer = stackalloc nint[16];
+            if (!Win32.GetTokenInformation(token, 25 /* TokenIntegrityLevel */, buffer, 16 * sizeof(nint), out _)) return 0;
+            return *Win32.GetSidSubAuthority(buffer[0], (uint)(*Win32.GetSidSubAuthorityCount(buffer[0]) - 1));
+        }
+        finally { Win32.CloseHandle(token); }
+    }
+
+    // The windows that Alt+Tab shows on the current desktop, plus bars that never take focus by themselves.
     private static bool IsSwitchable(nint window)
     {
         if (!Win32.IsWindowVisible(window) || Title(window).Length == 0) return false;
         var style = Win32.GetWindowLongPtr(window, -20 /* GWL_EXSTYLE */);
         var isAppWindow = (style & 0x40000) != 0;
-        if ((style & 0x80) != 0 /* tool window */ || (style & 0x08000000) != 0 /* no activate */) return false;
+        if ((style & 0x80) != 0 /* tool window */) return false;
         if (Win32.GetWindow(window, 4 /* GW_OWNER */) != 0 && !isAppWindow) return false;
         // Cloaked: suspended store apps and other virtual desktops.
         return Win32.DwmGetWindowAttribute(window, 14, out var cloaked, 4) != 0 || cloaked == 0;
