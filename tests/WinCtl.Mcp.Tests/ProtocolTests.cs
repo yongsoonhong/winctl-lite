@@ -10,6 +10,9 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
+    [Fact]
+    public void Tells_the_client_how_to_use_it() => Assert.Contains("before computer use", server.Client.ServerInstructions);
+
     [Theory]
     [InlineData("press_shortcut", "keys", "Ctrl+Banana", "Unknown key 'Banana'")]
     [InlineData("switch_window", "query", "no-such-window-7f3a", "No open window matches")]

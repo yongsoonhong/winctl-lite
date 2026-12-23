@@ -5,10 +5,10 @@ using WinCtl.Mcp.Core;
 
 namespace WinCtl.Mcp.Native;
 
-internal sealed record WindowInfo(nint Handle, string Title, string Process, bool Minimized)
+internal sealed record WindowInfo(nint Handle, string Title, string Process, bool Minimized, bool Blocked)
 {
     public string Id => $"0x{Handle:X}";
-    public override string ToString() => $"{Id}  {Process}  \"{Title}\"{(Minimized ? "  (minimized)" : "")}";
+    public override string ToString() => $"{Id}  {Process}  \"{Title}\"{(Minimized ? "  (minimized)" : "")}{(Blocked ? "  (higher privileges: Windows blocks all input from this server)" : "")}";
 }
 
 internal static unsafe class Windows
@@ -138,20 +138,23 @@ internal static unsafe class Windows
         return handle == 0 ? null : Describe(handle);
     }
 
-    /// <summary>
-    /// Throws when the window's process has a higher integrity level than this one: administrator apps, and apps with
-    /// UIAccess such as some assistants. Windows (UIPI) then drops our input without telling us.
-    /// </summary>
     public static void RequireReach(WindowInfo window)
     {
-        Win32.GetWindowThreadProcessId(window.Handle, out var pid);
+        if (window.Blocked)
+            throw new WinCtlException($"{window.Process} \"{window.Title}\" runs with higher privileges than this server, so Windows blocks keys, text, clicks and closing, also from other tools without those privileges. Nothing was sent; the user has to do this step.");
+    }
+
+    /// <summary>
+    /// True when the window's process has a higher integrity level than this one: administrator apps, and apps with
+    /// UIAccess such as some assistants. Windows (UIPI) then drops our input without telling us.
+    /// </summary>
+    private static bool IsOutOfReach(nint window)
+    {
+        Win32.GetWindowThreadProcessId(window, out var pid);
         var process = Win32.OpenProcess(Win32.ProcessQueryLimitedInformation, false, pid);
-        var blocked = process == 0
-            ? Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied
-            : IntegrityLevel(process) > IntegrityLevel(Win32.GetCurrentProcess());
-        if (process != 0) Win32.CloseHandle(process);
-        if (blocked)
-            throw new WinCtlException($"{window.Process} \"{window.Title}\" runs with higher privileges than this server, so Windows blocks keys, text and closing. Nothing was sent; the user has to do this step.");
+        if (process == 0) return Marshal.GetLastPInvokeError() == Win32.ErrorAccessDenied;
+        try { return IntegrityLevel(process) > IntegrityLevel(Win32.GetCurrentProcess()); }
+        finally { Win32.CloseHandle(process); }
     }
 
     private static uint IntegrityLevel(nint process)
@@ -181,7 +184,7 @@ internal static unsafe class Windows
     }
 
     private static WindowInfo Describe(nint window) =>
-        new(window, Title(window), ProcessName(window), Win32.IsIconic(window));
+        new(window, Title(window), ProcessName(window), Win32.IsIconic(window), IsOutOfReach(window));
 
     private static string Title(nint window)
     {

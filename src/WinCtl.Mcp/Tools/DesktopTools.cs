@@ -88,7 +88,7 @@ internal static class DesktopTools
             var shown = string.IsNullOrWhiteSpace(window) ? Windows.Foreground() : Windows.Resolve(window.Trim());
             if (shown is null) throw new WinCtlException("No window is in front.");
             if (shown.Minimized) Windows.Activate(shown);
-            return $"{shown.Process} \"{shown.Title}\"\n" + Show(Read(shown, items => items.Count > 5, patienceMs: 700), 150);
+            return $"{shown}\n" + Show(Read(shown, items => items.Count > 5, patienceMs: 700), 150);
         }
 
         var target = Target(window) ?? throw new WinCtlException("No window is in front.");

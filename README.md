@@ -36,7 +36,17 @@ If a name matches several windows, the server returns the candidates with their 
 
 3. Run `claude mcp list` to check the connection, then ask: *"Open Calculator, then switch back to Chrome."*
 
-For other MCP clients:
+### Optional: the skill
+
+[`skills/winctl`](skills/winctl/SKILL.md) teaches Claude Code to work in order: decide whether winctl fits the task, split it into steps, check each result, and switch to another way when Windows blocks it. From a copy of this repository:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
+```
+
+### Other MCP clients
+
 
 ```json
 {
@@ -58,7 +68,7 @@ This server gives an AI your keyboard. Keep your client's approval prompts on fo
 
 ## Limits
 
-- It cannot control windows with higher privileges than its own: apps that run as administrator, and some assistants and overlays with UIAccess. Windows blocks this (UIPI), and the server says so instead of failing silently.
+- It cannot control windows with higher privileges than its own: apps that run as administrator, and some assistants and overlays with UIAccess. Windows blocks this (UIPI), and the window list marks such windows, so the AI knows before it tries.
 - Windows does not let programs send `Ctrl+Alt+Delete` or `Win+L`.
 - If another program owns a shortcut as a global hotkey, Windows gives it to that program, even when you name a `window`.
 - Windows on other virtual desktops are not listed.
@@ -82,9 +92,9 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 | | Median | Max |
 |---|---|---|
-| Process start to `initialize` reply (n=20) | 16.3 ms | 21.4 ms |
-| `switch_window`, list (n=50) | 0.6 ms | 0.9 ms |
-| `press_shortcut` to a window already in front (n=50) | 1.5 ms | 2.1 ms |
+| Process start to `initialize` reply (n=20) | 17.1 ms | 21.5 ms |
+| `switch_window`, list (n=50) | 0.7 ms | 1.0 ms |
+| `press_shortcut` to a window already in front (n=50) | 1.3 ms | 2.1 ms |
 
 ### Need more?
 

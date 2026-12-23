@@ -36,7 +36,17 @@
 
 3. 用 `claude mcp list` 检查连接，然后试试：“打开计算器，再切回 Chrome。”
 
-其他 MCP 客户端：
+### 可选：skill
+
+[`skills/winctl`](skills/winctl/SKILL.md) 教 Claude Code 按顺序做事：先判断 winctl 能不能做，再拆成步骤，逐步检查结果，被 Windows 挡住时换别的办法。在本仓库的文件夹里运行：
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
+```
+
+### 其他 MCP 客户端
+
 
 ```json
 {
