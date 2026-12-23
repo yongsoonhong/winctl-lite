@@ -6,7 +6,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     public async Task Lists_its_tools()
     {
         var tools = await server.Client.ListToolsAsync();
-        Assert.Equal(["brightness", "click", "close_window", "open_app", "press_shortcut", "read_script", "replay_script", "sound", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
+        Assert.Equal(["brightness", "click", "close_window", "media", "open_app", "press_shortcut", "read_script", "replay_script", "sound", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
@@ -49,6 +49,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("type_text", "text", "a\u001bb", "control characters")]
     [InlineData("close_window", "query", " ", "Say which window")]
     [InlineData("switch_display", "mode", "third", "first, second, extend or duplicate")]
+    [InlineData("media", "action", "dance", "play, pause, next or previous")]
     [InlineData("sound", "volume", 101, "0 to 100")]
     [InlineData("sound", "output", "no-such-output-7f3a", "No output matches")]
     [InlineData("brightness", "percent", -1, "0 to 100")]
