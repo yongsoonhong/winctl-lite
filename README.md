@@ -85,6 +85,8 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 You need the .NET 10 SDK and the Visual Studio C++ Build Tools ("Desktop development with C++"). Use PowerShell:
 
 ```powershell
+# The linker step needs vswhere.exe on PATH
+$env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 dotnet publish src/WinCtl.Mcp -c Release -r win-x64 -o publish
 dotnet test --filter "Category!=Desktop"
 dotnet test --filter "Category=Desktop"
