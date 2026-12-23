@@ -10,6 +10,12 @@ internal static unsafe partial class Win32
     [StructLayout(LayoutKind.Sequential)]
     internal struct MouseInput { public int X; public int Y; public uint Data; public uint Flags; public uint Time; public nint Extra; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Rect { public int Left; public int Top; public int Right; public int Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Point { public int X; public int Y; }
+
     [StructLayout(LayoutKind.Explicit)]
     internal struct InputUnion { [FieldOffset(0)] public MouseInput Mouse; [FieldOffset(0)] public KeyboardInput Keyboard; }
 
@@ -21,6 +27,16 @@ internal static unsafe partial class Win32
 
     [LibraryImport("user32", SetLastError = true)]
     internal static partial uint SendInput(uint count, Input* inputs, int size);
+    [LibraryImport("user32")]
+    internal static partial int GetSystemMetrics(int index);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetProcessDpiAwarenessContext(nint context);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetWindowRect(nint window, out Rect rect);
+    [LibraryImport("user32")]
+    internal static partial nint WindowFromPoint(Point point);
     [LibraryImport("user32", EntryPoint = "MapVirtualKeyW")]
     internal static partial uint MapVirtualKey(uint code, uint mapType);
 

@@ -1,0 +1,105 @@
+using System.Runtime.InteropServices;
+using WinCtl.Mcp.Core;
+
+namespace WinCtl.Mcp.Native;
+
+/// <summary>
+/// Reads the labels and positions of controls through UI Automation, the interface that screen readers use.
+/// Only a handful of its several hundred methods are needed, so they are called by their position in the COM
+/// method table, as listed in UIAutomationClient.h.
+/// </summary>
+internal static unsafe partial class ScreenReader
+{
+    private static readonly Guid AutomationClass = new("ff48dba4-60ef-4201-aa87-54103eef594e");
+    private static readonly Guid AutomationInterface = new("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee");
+
+    private const int Release = 2;
+    private const int ElementFromHandle = 6, ControlViewCondition = 18, CreateCacheRequest = 20; // IUIAutomation
+    private const int AddProperty = 3; // IUIAutomationCacheRequest
+    private const int ArrayLength = 3, ArrayItem = 4; // IUIAutomationElementArray
+    private const int FindAllBuildCache = 8, CachedControlType = 53, CachedName = 55, CachedIsEnabled = 60,
+        CachedAutomationId = 61, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
+
+    private static readonly int[] Properties = [30001, 30003, 30005, 30010, 30011, 30022];
+
+    private static readonly Dictionary<int, string> Kinds = new()
+    {
+        [50000] = "button", [50002] = "checkbox", [50003] = "combo box", [50004] = "text box", [50005] = "link",
+        [50007] = "list item", [50011] = "menu item", [50013] = "radio button", [50015] = "slider", [50019] = "tab",
+        [50020] = "text", [50024] = "tree item", [50029] = "row", [50031] = "split button",
+    };
+
+    [LibraryImport("ole32")]
+    private static partial int CoCreateInstance(in Guid type, nint outer, uint context, in Guid iid, out nint instance);
+
+    /// <summary>Lists the enabled, visible, named controls in these windows, positioned relative to the origin.</summary>
+    public static List<ScreenItem> Read(IEnumerable<nint> windows, int originX, int originY)
+    {
+        var items = new List<ScreenItem>();
+        nint automation = 0, condition = 0, cache = 0;
+        try
+        {
+            Marshal.ThrowExceptionForHR(CoCreateInstance(AutomationClass, 0, 1 /* in-process */, AutomationInterface, out automation));
+            Marshal.ThrowExceptionForHR(Get(automation, ControlViewCondition, &condition));
+            Marshal.ThrowExceptionForHR(Get(automation, CreateCacheRequest, &cache));
+            foreach (var property in Properties)
+                Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, int, int>)Method(cache, AddProperty))(cache, property));
+
+            foreach (var window in windows)
+            {
+                nint root = 0, found = 0;
+                try
+                {
+                    // One cached query instead of several cross-process calls per control.
+                    if (((delegate* unmanaged<nint, nint, nint*, int>)Method(automation, ElementFromHandle))(automation, window, &root) < 0 || root == 0) continue;
+                    if (((delegate* unmanaged<nint, int, nint, nint, nint*, int>)Method(root, FindAllBuildCache))(root, 4 /* descendants */, condition, cache, &found) < 0 || found == 0) continue;
+                    int count;
+                    if (Get(found, ArrayLength, &count) < 0) continue;
+                    for (var i = 0; i < count; i++)
+                    {
+                        nint element = 0;
+                        if (((delegate* unmanaged<nint, int, nint*, int>)Method(found, ArrayItem))(found, i, &element) < 0 || element == 0) continue;
+                        try { if (Describe(element, originX, originY) is { } item) items.Add(item); }
+                        finally { Free(element); }
+                    }
+                }
+                finally { Free(found); Free(root); }
+            }
+        }
+        finally { Free(cache); Free(condition); Free(automation); }
+        return items;
+    }
+
+    private static ScreenItem? Describe(nint element, int originX, int originY)
+    {
+        int type, enabled, offscreen;
+        Win32.Rect box;
+        if (Get(element, CachedControlType, &type) < 0 || !Kinds.TryGetValue(type, out var kind)) return null;
+        if (Get(element, CachedIsEnabled, &enabled) < 0 || enabled == 0) return null;
+        if (Get(element, CachedIsOffscreen, &offscreen) < 0 || offscreen != 0) return null;
+        if (Get(element, CachedBoundingRectangle, &box) < 0 || box.Right <= box.Left || box.Bottom <= box.Top) return null;
+
+        var name = Text(element, CachedName);
+        var id = Text(element, CachedAutomationId);
+        if (name.Length == 0 && (id.Length == 0 || kind == "text")) return null;
+        return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY);
+    }
+
+    private static string Text(nint element, int method)
+    {
+        nint text = 0;
+        if (Get(element, method, &text) < 0 || text == 0) return "";
+        try { return Marshal.PtrToStringBSTR(text).ReplaceLineEndings(" ").Trim(); }
+        finally { Marshal.FreeBSTR(text); }
+    }
+
+    private static void* Method(nint instance, int index) => (*(void***)instance)[index];
+
+    private static int Get(nint instance, int method, void* value) =>
+        ((delegate* unmanaged<nint, void*, int>)Method(instance, method))(instance, value);
+
+    private static void Free(nint instance)
+    {
+        if (instance != 0) ((delegate* unmanaged<nint, uint>)Method(instance, Release))(instance);
+    }
+}

@@ -13,13 +13,39 @@ internal sealed record WindowInfo(nint Handle, string Title, string Process, boo
 
 internal static unsafe class Windows
 {
-    public static List<WindowInfo> List()
+    public static List<WindowInfo> List() => [.. All().Where(IsSwitchable).Select(Describe)];
+
+    /// <summary>The window with its open menus and dialogs, which are separate windows to Windows.</summary>
+    public static List<nint> WithPopups(WindowInfo window)
+    {
+        var root = Win32.GetAncestor(window.Handle, 3 /* GA_ROOTOWNER */);
+        Win32.GetWindowThreadProcessId(window.Handle, out var process);
+        return [window.Handle, .. All().Where(w =>
+        {
+            if (w == window.Handle || !Win32.IsWindowVisible(w)) return false;
+            if (Win32.GetAncestor(w, 3) == root) return true;
+            Win32.GetWindowThreadProcessId(w, out var owner);
+            return owner == process && !IsSwitchable(w);
+        })];
+    }
+
+    public static (int X, int Y) Origin(WindowInfo window) =>
+        Win32.GetWindowRect(window.Handle, out var rect) ? (rect.Left, rect.Top) : throw new WinCtlException($"\"{window.Title}\" has just closed.");
+
+    /// <summary>True when a click at this screen position lands on the window or one of its popups.</summary>
+    public static bool Owns(WindowInfo window, int x, int y)
+    {
+        var hit = Win32.GetAncestor(Win32.WindowFromPoint(new() { X = x, Y = y }), 2 /* GA_ROOT */);
+        return hit != 0 && WithPopups(window).Contains(hit);
+    }
+
+    private static List<nint> All()
     {
         var handles = new List<nint>();
         var pin = GCHandle.Alloc(handles);
         try { Win32.EnumWindows(&Collect, GCHandle.ToIntPtr(pin)); }
         finally { pin.Free(); }
-        return [.. handles.Where(IsSwitchable).Select(Describe)];
+        return handles;
     }
 
     [UnmanagedCallersOnly]
@@ -54,6 +80,8 @@ internal static unsafe class Windows
 
     public static void Activate(WindowInfo window)
     {
+        // Already there: leave it alone, so that an open menu stays open.
+        if (!window.Minimized && IsForeground(window)) return;
         if (window.Minimized) Win32.ShowWindowAsync(window.Handle, 9 /* SW_RESTORE */);
 
         var target = Win32.GetLastActivePopup(window.Handle);

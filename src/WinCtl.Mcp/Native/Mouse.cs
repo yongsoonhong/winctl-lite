@@ -1,0 +1,34 @@
+using WinCtl.Mcp.Core;
+
+namespace WinCtl.Mcp.Native;
+
+internal static class Mouse
+{
+    /// <summary>Moves the pointer to a screen position and clicks, all in one SendInput call.</summary>
+    public static unsafe void Click(int x, int y, bool right, int times)
+    {
+        // Absolute positions run from 0 to 65535 across all monitors together.
+        int left = Win32.GetSystemMetrics(76), top = Win32.GetSystemMetrics(77);
+        int width = Win32.GetSystemMetrics(78), height = Win32.GetSystemMetrics(79);
+        const uint move = 0x0001 | 0x4000 | 0x8000; // move, across the virtual desktop, absolute
+
+        // Windows swaps the buttons after injection for people who use the mouse left-handed.
+        if (Win32.GetSystemMetrics(23) != 0) right = !right;
+        var (down, up) = right ? (0x0008u, 0x0010u) : (0x0002u, 0x0004u);
+
+        var inputs = new Win32.Input[1 + times * 2];
+        inputs[0] = new() { Data = new() { Mouse = new() { X = Absolute(x - left, width), Y = Absolute(y - top, height), Flags = move } } };
+        for (var i = 1; i < inputs.Length; i++)
+            inputs[i] = new() { Data = new() { Mouse = new() { Flags = i % 2 == 1 ? down : up } } };
+
+        uint sent;
+        fixed (Win32.Input* p = inputs)
+        {
+            sent = Win32.SendInput((uint)inputs.Length, p, sizeof(Win32.Input));
+            if (sent > 1 && sent < inputs.Length && sent % 2 == 0) Win32.SendInput(1, p + inputs.Length - 1, sizeof(Win32.Input));
+        }
+        if (sent != inputs.Length) throw new WinCtlException("Windows blocked the click. The screen may be locked.");
+    }
+
+    private static int Absolute(int offset, int size) => (int)(((long)offset * 65536 + size - 1) / size);
+}

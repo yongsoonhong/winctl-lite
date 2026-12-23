@@ -15,6 +15,7 @@ internal static class DesktopTools
     [
         McpServerTool.Create(PressShortcut, new() { Name = "press_shortcut" }),
         McpServerTool.Create(TypeText, new() { Name = "type_text" }),
+        McpServerTool.Create(Click, new() { Name = "click" }),
         McpServerTool.Create(OpenApp, new()
         {
             Name = "open_app",
@@ -69,6 +70,62 @@ internal static class DesktopTools
             throw new WinCtlException($"Stopped after {typed} of {text.Length} characters, because \"{target.Title}\" was no longer in front or Windows blocked the input.");
         return $"Typed {text.Length - (enter ? 1 : 0)} characters{(enter ? " and pressed Enter" : "")} in {target.Process} \"{target.Title}\".";
     });
+
+    [Description("Click a button, link, menu item or other control by its label. Without a name or position, list what can be clicked in the window. No screenshot is needed.")]
+    private static string Click(
+        [Description("The label, such as Save. Part of a label is enough if only one control matches.")] string? name = null,
+        [Description("Position from the window's left edge in pixels, as shown in the list. Use with y instead of name.")] int? x = null,
+        [Description("Position from the window's top edge in pixels.")] int? y = null,
+        [Description("Optional window title, process name or id. Default: the window in front.")] string? window = null,
+        [Description("left, right or double.")] string button = "left") => Run(() =>
+    {
+        if (button is not ("left" or "right" or "double")) throw new WinCtlException("The button must be left, right or double.");
+        if (x is null != y is null) throw new WinCtlException("Give both x and y.");
+        if (x is not null && !string.IsNullOrWhiteSpace(name)) throw new WinCtlException("Give a name or a position, not both.");
+
+        if (x is null && string.IsNullOrWhiteSpace(name))
+        {
+            var shown = string.IsNullOrWhiteSpace(window) ? Windows.Foreground() : Windows.Resolve(window.Trim());
+            if (shown is null) throw new WinCtlException("No window is in front.");
+            if (shown.Minimized) Windows.Activate(shown);
+            var controls = Read(shown, items => items.Count > 5, patienceMs: 700).Where(i => i.Kind != "text").ToList();
+            return $"{controls.Count} controls in {shown.Process} \"{shown.Title}\":\n" + string.Join('\n', controls.Take(150))
+                + (controls.Count > 150 ? "\n(only the first 150 are shown; click others by name)" : "");
+        }
+
+        var target = Target(window) ?? throw new WinCtlException("No window is in front.");
+        var label = $"{x},{y}";
+        if (x is null)
+        {
+            var hits = ScreenItem.Find(Read(target, items => ScreenItem.Find(items, name!).Count > 0), name!);
+            if (hits.Count == 0) throw new WinCtlException($"Nothing in \"{target.Title}\" is labelled '{name}'. Call click without a name to list the controls. Some apps do not publish their labels.");
+            if (hits.Count > 1) throw new WinCtlException($"'{name}' matches {hits.Count} controls. Nothing was clicked. Use x and y:\n{string.Join('\n', hits.Take(20))}");
+            (x, y, label) = (hits[0].X, hits[0].Y, hits[0].ToString());
+        }
+
+        var (left, top) = Windows.Origin(target);
+        if (!Windows.Owns(target, left + x.Value, top + y!.Value))
+            throw new WinCtlException($"{label} is outside \"{target.Title}\" or covered by another window. Nothing was clicked.");
+        Mouse.Click(left + x.Value, top + y.Value, button == "right", button == "double" ? 2 : 1);
+        Thread.Sleep(80); // Lets the app react, so that text typed next lands in the box just clicked.
+        return $"{button switch { "right" => "Right-clicked", "double" => "Double-clicked", _ => "Clicked" }} {label} in {target.Process} \"{target.Title}\".";
+    });
+
+    /// <summary>
+    /// Reads the controls, waiting briefly until they are ready: browsers publish a page only after the first request,
+    /// and until then show just their title bar buttons.
+    /// </summary>
+    private static List<ScreenItem> Read(WindowInfo window, Predicate<List<ScreenItem>> ready, int patienceMs = 1500)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            var (left, top) = Windows.Origin(window);
+            var items = ScreenReader.Read(Windows.WithPopups(window), left, top);
+            if (ready(items) || clock.ElapsedMilliseconds > patienceMs) return items;
+            Thread.Sleep(100);
+        }
+    }
 
     [Description("Bring a window to the front, restoring it if minimized. Without a query, list the open windows.")]
     private static string SwitchWindow(

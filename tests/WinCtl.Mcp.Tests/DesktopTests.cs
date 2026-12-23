@@ -48,12 +48,13 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
             return true;
         }
 
-        public static TestWindow Open(string title, bool textBox = false, int extraStyle = 0)
+        public static TestWindow Open(string title, bool textBox = false, int extraStyle = 0, Action<Form>? setUp = null)
         {
             var ready = new TaskCompletionSource<TestWindow>();
             var thread = new Thread(() =>
             {
                 var window = new TestWindow(title, textBox, extraStyle);
+                setUp?.Invoke(window);
                 window.Shown += (_, _) => ready.SetResult(window);
                 Application.Run(window);
             });
@@ -73,6 +74,63 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
         public void Set(FormWindowState state) => Invoke(() => WindowState = state);
         public FormWindowState State => Invoke(() => WindowState);
         public void End() => Invoke(Close);
+    }
+
+    [Fact]
+    public async Task Clicks_controls_by_label_and_by_position()
+    {
+        var clicks = new ConcurrentQueue<string>();
+        var window = TestWindow.Open($"winctl click {Guid.NewGuid():N}", setUp: form =>
+        {
+            var left = 10;
+            void Add(string text, bool enabled = true)
+            {
+                var button = new Button { Text = text, Left = left, Top = 20, Width = 75, Enabled = enabled };
+                button.MouseUp += (_, e) => clicks.Enqueue($"{e.Button} {text}");
+                form.Controls.Add(button);
+                left += 80;
+            }
+            Add("Save");
+            Add("Save as");
+            Add("Twin");
+            Add("Twin");
+            Add("Off", enabled: false);
+        });
+        var cursor = Cursor.Position;
+        try
+        {
+            async Task<string> Click(bool error, params (string, object)[] arguments)
+            {
+                var result = await server.Call("click", [("window", window.Text), .. arguments]);
+                Assert.True(error == result.Error, result.Text);
+                await Task.Delay(100);
+                return result.Text;
+            }
+
+            await Click(false, ("name", "save"));
+            await Click(false, ("name", "Save as"), ("button", "right"));
+            Assert.Equal(["Left Save", "Right Save as"], clicks);
+            clicks.Clear();
+
+            var twins = await Click(true, ("name", "Twin"));
+            Assert.Contains("matches 2 controls", twins);
+            Assert.Contains("labelled 'Off'", await Click(true, ("name", "Off")));
+            Assert.Contains("outside", await Click(true, ("x", -50), ("y", -50)));
+            Assert.Empty(clicks);
+
+            var list = await Click(false);
+            Assert.Contains("button \"Save as\" at ", list);
+            Assert.DoesNotContain("\"Off\"", list);
+
+            var position = System.Text.RegularExpressions.Regex.Match(twins, @"at (\d+),(\d+)");
+            await Click(false, ("x", int.Parse(position.Groups[1].Value)), ("y", int.Parse(position.Groups[2].Value)), ("button", "double"));
+            Assert.Equal(["Left Twin", "Left Twin"], clicks);
+        }
+        finally
+        {
+            Cursor.Position = cursor;
+            window.End();
+        }
     }
 
     [Fact]
