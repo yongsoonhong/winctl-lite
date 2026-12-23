@@ -20,14 +20,16 @@ jobs:
       # Desktop tests need a real, unlocked desktop, so they run locally.
       - run: dotnet test --filter "Category!=Desktop"
         env:
-          WINCTL_EXE: ${{ github.workspace }}\publish\winctl-mcp.exe
-      - run: (Get-FileHash publish/winctl-mcp.exe).Hash.ToLower() + "  winctl-mcp.exe" | Out-File publish/winctl-mcp.exe.sha256 -Encoding ascii
+          WINCTL_EXE: ${{ github.workspace }}\publish\winctl-lite.exe
+      - run: (Get-FileHash publish/winctl-lite.exe).Hash.ToLower() + "  winctl-lite.exe" | Out-File publish/winctl-lite.exe.sha256 -Encoding ascii
       - uses: actions/upload-artifact@v7
         with:
-          name: winctl-mcp
+          name: winctl-lite
           path: |
-            publish/winctl-mcp.exe
-            publish/winctl-mcp.exe.sha256
+            publish/winctl-lite.exe
+            publish/winctl-lite.exe.sha256
+            publish/LICENSE
+            publish/THIRD-PARTY-NOTICES.txt
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -38,8 +40,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: winctl-mcp
-      - run: gh release create "$GITHUB_REF_NAME" winctl-mcp.exe winctl-mcp.exe.sha256 --generate-notes
+          name: winctl-lite
+      - run: gh release create "$GITHUB_REF_NAME" winctl-lite.exe winctl-lite.exe.sha256 LICENSE THIRD-PARTY-NOTICES.txt --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

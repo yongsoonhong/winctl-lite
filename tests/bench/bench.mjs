@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-const exe = process.argv[2] ?? "publish/winctl-mcp.exe";
+const exe = process.argv[2] ?? "publish/winctl-lite.exe";
 const now = () => performance.now();
 const stats = (xs) => {
   const s = [...xs].sort((a, b) => a - b);

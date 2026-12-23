@@ -1,4 +1,4 @@
-# winctl-mcp
+# winctl-lite
 
 [English](README.md) | **简体中文**
 
@@ -27,11 +27,11 @@
 
 ## 安装
 
-1. 从 Releases 页面下载 `winctl-mcp.exe`，放到固定位置，例如 `C:\Tools\winctl-mcp.exe`。
+1. 从 Releases 页面下载 `winctl-lite.exe`，放到固定位置，例如 `C:\Tools\winctl-lite.exe`。
 2. 连接 Claude Code：
 
    ```powershell
-   claude mcp add --scope user winctl -- C:\Tools\winctl-mcp.exe
+   claude mcp add --scope user winctl -- C:\Tools\winctl-lite.exe
    ```
 
 3. 用 `claude mcp list` 检查连接，然后试试：“打开计算器，再切回 Chrome。”
@@ -51,7 +51,7 @@ Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
 ```json
 {
   "mcpServers": {
-    "winctl": { "command": "C:\\Tools\\winctl-mcp.exe" }
+    "winctl": { "command": "C:\\Tools\\winctl-lite.exe" }
   }
 }
 ```
@@ -60,8 +60,11 @@ exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release �
 
 ## 安全
 
-这个 server 等于把键盘交给 AI。除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app` 和 `close_window` 的确认提示。
+这个 server 等于把键盘和鼠标交给 AI。你在电脑上能做的事，它几乎都能用你的账号和文件去做。
 
+- **画面上的文字可能骗 AI 操作电脑（提示词注入）。**网页、邮件、文档或窗口标题里可能藏着假指令，例如“按 Win+R 运行这个”。AI 可能会照做，而这个 server 分辨不出来。打开不信任的网页和文件时要小心，并先关掉有私人或重要内容的窗口。
+- **不要用管理员身份运行它，**也不要用管理员身份运行你的 AI 客户端。否则 AI 也能控制管理员程序，一次失误就可能改动整个系统。
+- **保留确认提示。**除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app` 和 `close_window` 的确认提示，允许之前先看清楚要发送什么。
 - `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
 - 窗口标题和 `click` 列出的名字和文字会发给 AI 客户端，其中可能有私人内容。
 - server 不联网，也不写文件。
@@ -80,4 +83,4 @@ exe 没有代码签名，SmartScreen 可能会警告。你可以核对 Release �
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](LICENSE)。exe 里还包含 MIT 和 Apache 2.0 许可的开源组件，见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。

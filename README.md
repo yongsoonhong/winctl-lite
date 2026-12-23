@@ -1,4 +1,4 @@
-# winctl-mcp
+# winctl-lite
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -27,11 +27,11 @@ If a name matches several windows, the server returns the candidates with their 
 
 ## Install
 
-1. Download `winctl-mcp.exe` from the Releases page and put it somewhere permanent, such as `C:\Tools\winctl-mcp.exe`.
+1. Download `winctl-lite.exe` from the Releases page and put it somewhere permanent, such as `C:\Tools\winctl-lite.exe`.
 2. Connect it to Claude Code:
 
    ```powershell
-   claude mcp add --scope user winctl -- C:\Tools\winctl-mcp.exe
+   claude mcp add --scope user winctl -- C:\Tools\winctl-lite.exe
    ```
 
 3. Run `claude mcp list` to check the connection, then ask: *"Open Calculator, then switch back to Chrome."*
@@ -51,7 +51,7 @@ Copy-Item -Recurse -Force skills\winctl "$HOME\.claude\skills\"
 ```json
 {
   "mcpServers": {
-    "winctl": { "command": "C:\\Tools\\winctl-mcp.exe" }
+    "winctl": { "command": "C:\\Tools\\winctl-lite.exe" }
   }
 }
 ```
@@ -60,8 +60,11 @@ The exe is not code-signed, so SmartScreen may warn about it. You can compare it
 
 ## Security
 
-This server gives an AI your keyboard. Keep your client's approval prompts on for `press_shortcut`, `type_text`, `click`, `open_app` and `close_window` unless you trust the task.
+This server gives an AI your keyboard and mouse. It can do almost anything that you can do at the PC, with your accounts and files.
 
+- **Text on screen can trick the AI (prompt injection).** A web page, email, document or window title can contain hidden or fake instructions, such as "open Win+R and run this". The AI may follow them, and this server cannot tell the difference. Be careful with pages and files that you do not trust, and close windows with private or important content first.
+- **Do not run it as administrator,** and do not run your AI client as administrator either. Windows would then let the AI control administrator apps too, and a mistake could change the whole system.
+- **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app` and `close_window` unless you trust the task, and read what will be sent before you allow it.
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
 - Window titles, and the labels and text that `click` lists, are sent to the AI client. They can contain private text.
 - The server makes no network connections and writes no files.
@@ -98,7 +101,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including clicks and screenshots, and runs on Python. This project stays small on purpose.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: six tools, no screenshots.
 
 ## Build and test
 
@@ -116,4 +119,4 @@ The desktop tests open small windows and send real keys and clicks to them, so l
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The exe also contains open source components under the MIT and Apache 2.0 licenses; see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

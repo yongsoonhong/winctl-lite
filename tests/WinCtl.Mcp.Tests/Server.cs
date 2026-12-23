@@ -10,8 +10,8 @@ public sealed class Server : IAsyncLifetime
 
     public async Task InitializeAsync() => Client = await McpClient.CreateAsync(new StdioClientTransport(new()
     {
-        Name = "winctl-mcp",
-        Command = Environment.GetEnvironmentVariable("WINCTL_EXE") ?? Path.Combine(AppContext.BaseDirectory, "winctl-mcp.exe"),
+        Name = "winctl-lite",
+        Command = Environment.GetEnvironmentVariable("WINCTL_EXE") ?? Path.Combine(AppContext.BaseDirectory, "winctl-lite.exe"),
     }));
 
     public async Task DisposeAsync() => await Client.DisposeAsync();

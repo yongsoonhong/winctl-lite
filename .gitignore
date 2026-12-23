@@ -4,3 +4,10 @@ publish/
 .vs/
 *.user
 TestResults/
+
+# Logs, secrets and local settings
+*.log
+.env
+.env.*
+.claude/settings.local.json
+CLAUDE.local.md
