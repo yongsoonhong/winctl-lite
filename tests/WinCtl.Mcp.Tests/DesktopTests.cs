@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 
 namespace WinCtl.Mcp.Tests;
 
@@ -153,6 +154,63 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
             var expected = (text + "\n").ReplaceLineEndings("\r\n");
             for (var i = 0; i < 100 && window.Typed != expected; i++) await Task.Delay(20);
             Assert.Equal(expected, window.Typed);
+        }
+        finally { window.End(); }
+    }
+
+    /// <summary>A rich text box that looks like the one in the Windows 11 Notepad, which mixes up characters typed as key presses.</summary>
+    private sealed class NotepadBox : RichTextBox
+    {
+        private const string Name50 = "RICHEDIT50W", NameNotepad = "RichEditD2DPT";
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct WindowClass
+        {
+            public int Size, Style;
+            public nint Procedure;
+            public int ClassExtra, WindowExtra;
+            public nint Instance, Icon, Cursor, Background, Menu;
+            public nint Name; // Not a string: .NET would free what belongs to Windows.
+            public nint SmallIcon;
+        }
+
+        [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool GetClassInfoExW(nint instance, string name, ref WindowClass found);
+        [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern ushort RegisterClassExW(ref WindowClass added);
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var p = base.CreateParams; // Loads the library with the original class.
+                var type = new WindowClass { Size = Marshal.SizeOf<WindowClass>() };
+                if (!GetClassInfoExW(0, NameNotepad, ref type))
+                {
+                    if (!GetClassInfoExW(0, Name50, ref type)) throw new System.ComponentModel.Win32Exception();
+                    type.Size = Marshal.SizeOf<WindowClass>();
+                    type.Style |= 0x4000; // CS_GLOBALCLASS
+                    type.Name = Marshal.StringToHGlobalUni(NameNotepad);
+                    if (RegisterClassExW(ref type) == 0) throw new System.ComponentModel.Win32Exception();
+                }
+                p.ClassName = NameNotepad;
+                return p;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Types_in_notepad_without_key_presses_that_it_mixes_up()
+    {
+        NotepadBox box = null!;
+        var window = TestWindow.Open($"winctl rich {Guid.NewGuid():N}", setUp: form => form.Controls.Add(box = new() { Dock = DockStyle.Fill, AcceptsTab = true }));
+        try
+        {
+            var text = string.Concat(Enumerable.Range(0, 5).Select(i => $"{i} bookkeeper committee\t你好，谢谢谢谢 👀👀\n\nnext 1000, "));
+            var typed = await server.Call("type_text", ("text", text), ("window", window.Text));
+            Assert.False(typed.Error, typed.Text);
+            // Key presses never reach the box, because the test window takes them. And no waiting: every character has been taken by now.
+            Assert.Equal(text, box.Invoke(() => box.Text));
         }
         finally { window.End(); }
     }

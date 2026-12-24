@@ -38,6 +38,13 @@ internal static class Keyboard
         for (var start = 0; start < text.Length;)
         {
             if (!mayContinue()) return start;
+            if (SlowBox() is var box and not 0)
+            {
+                var typed = TypeInto(box, text.AsSpan(start, Math.Min(40, text.Length - start)));
+                if (typed == 0) return start;
+                start += typed;
+                continue;
+            }
             var end = Math.Min(start + 40, text.Length);
             if (end < text.Length && char.IsHighSurrogate(text[end - 1])) end--;
 
@@ -58,6 +65,35 @@ internal static class Keyboard
         }
         return text.Length;
     }
+
+    /// <summary>
+    /// The text box of the Windows 11 Notepad if it has the cursor, or 0. It looks up a typed character only after newer ones have
+    /// arrived, and then writes the newest one several times. Pauses only make that rarer.
+    /// </summary>
+    private static unsafe nint SlowBox()
+    {
+        var info = new Win32.GuiThreadInfo { Size = (uint)sizeof(Win32.GuiThreadInfo) };
+        return Win32.GetGUIThreadInfo(Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out _), ref info) && info.Focus != 0
+            && Windows.ClassName(info.Focus).Contains("RichEditD2DPT", StringComparison.OrdinalIgnoreCase) ? info.Focus : 0;
+    }
+
+    /// <summary>Hands over each character with its own message, which returns once the box has taken it.</summary>
+    /// <returns>How many characters were typed.</returns>
+    private static int TypeInto(nint box, ReadOnlySpan<char> text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            // Enter as a real key press would sometimes get lost between the characters.
+            var taken = text[i] == '\n'
+                ? Send(box, 0x100 /* WM_KEYDOWN */, 0x0D, 0x1C0001) && Send(box, 0x101 /* WM_KEYUP */, 0x0D, unchecked((int)0xC01C0001))
+                : Send(box, 0x102 /* WM_CHAR */, text[i], 1);
+            if (!taken) return i;
+        }
+        return text.Length;
+    }
+
+    private static bool Send(nint box, uint message, nint wParam, nint lParam) =>
+        Win32.SendMessageTimeout(box, message, wParam, lParam, 2 /* give up if it hangs */, 2000, out _) != 0;
 
     private static Win32.Input Character(char c, bool up) => new()
     {

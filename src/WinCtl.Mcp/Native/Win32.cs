@@ -118,6 +118,11 @@ internal static unsafe partial class Win32
     internal static partial uint GetDoubleClickTime();
     [LibraryImport("user32", EntryPoint = "SendMessageTimeoutW")]
     internal static partial nint SendMessageTimeout(nint window, uint message, nint wParam, nint lParam, uint flags, uint timeoutMs, out nint result);
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct GuiThreadInfo { public uint Size, Flags; public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret; public Rect CaretArea; }
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
     [LibraryImport("imm32")]
     internal static partial nint ImmGetDefaultIMEWnd(nint window);
     [LibraryImport("kernel32")]
