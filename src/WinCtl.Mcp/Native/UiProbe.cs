@@ -51,6 +51,26 @@ internal sealed unsafe class UiProbe : IDisposable
         return text;
     }
 
+    /// <summary>True when this text box, or something in it such as a line of its text, is what a click at the position reaches.</summary>
+    public bool Reaches(ScreenItem box, int x, int y)
+    {
+        nint element = 0;
+        var point = new Win32.Point { X = x, Y = y };
+        if (((delegate* unmanaged<nint, Win32.Point, nint, nint*, int>)ScreenReader.Method(automation, FromPoint))(automation, point, cache, &element) < 0) return false;
+        for (var depth = 0; depth < 12 && element != 0; depth++)
+        {
+            var there = ScreenReader.Describe(element, 0, 0);
+            nint parent = 0;
+            var found = there is { Kind: "text box" } && there.Name == box.Name && there.AutomationId == box.AutomationId;
+            var ok = !found && ((delegate* unmanaged<nint, nint, nint, nint*, int>)ScreenReader.Method(walker, Parent))(walker, element, cache, &parent) >= 0;
+            ScreenReader.Free(element);
+            if (found) return true;
+            element = ok ? parent : 0;
+        }
+        ScreenReader.Free(element);
+        return false;
+    }
+
     // Some frameworks use a number that changes on every start as the id of an unnamed control.
     private static bool IsLabel(string name, string id) => name != id || id.Any(char.IsLetter);
 

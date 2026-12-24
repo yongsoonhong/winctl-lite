@@ -187,6 +187,36 @@ public sealed class MessageTests(ChatServer chat) : IClassFixture<ChatServer>
     });
 
     [Fact]
+    public Task Does_not_paste_the_same_message_twice() => InChat(async window =>
+    {
+        await Write(window);
+        Assert.Contains("already in the box", await Ok("write_message", ("text", Message), ("window", window.Text), ("box", "Type a message")));
+        Assert.Equal(Message, window.Written);
+        await Ok("write_message", ("text", " more"), ("window", window.Text));
+        Assert.Contains("more", window.Written);
+        Assert.Empty(window.Sent);
+    });
+
+    [Fact]
+    public Task Gives_up_soon_when_the_owner_of_the_clipboard_hangs() => InChat(async window =>
+    {
+        // A second window owns the clipboard and is busy, like a hanging app.
+        var owner = ChatWindow.Open();
+        try
+        {
+            owner.ClipboardText = "copied by a busy app";
+            owner.BeginInvoke(() => Thread.Sleep(6000));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Contains("does not respond", await Refused("write_message", ("text", Message), ("window", window.Text), ("box", "Type a message")));
+            Assert.InRange(clock.ElapsedMilliseconds, 0, 5000);
+            Assert.Equal("", window.Written);
+            Assert.Equal("copied by a busy app", owner.ClipboardText); // Waits until it responds again.
+            Assert.Equal("", window.Written);
+        }
+        finally { owner.End(); }
+    });
+
+    [Fact]
     public Task Sends_with_the_send_button() => InChat(async window =>
     {
         var code = await Write(window);

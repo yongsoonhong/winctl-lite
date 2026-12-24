@@ -12,6 +12,9 @@ internal static class DesktopTools
 {
     private static readonly Lock Desktop = new();
 
+    // Together below the 15 seconds after which some clients give up.
+    private static readonly TimeSpan DraftLimit = TimeSpan.FromSeconds(10), QueueLimit = TimeSpan.FromSeconds(3);
+
     public static McpServerPrimitiveCollection<McpServerTool> All() =>
     [
         McpServerTool.Create(PressShortcut, new() { Name = "press_shortcut" }),
@@ -97,24 +100,32 @@ internal static class DesktopTools
     private static CallToolResult WriteMessage(
         [Description("The whole message.")] string text,
         [Description("Window title, process name or id. Open the right chat first.")] string window,
+        CancellationToken cancelled,
         [Description("Optional label of the message box, to click it first. Default: the box that has the cursor.")] string? box = null) => Run(() =>
     {
         if (string.IsNullOrWhiteSpace(text)) throw new WinCtlException("The text is empty.");
         if (text.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t'))) throw new WinCtlException("The text contains control characters.");
         if (string.IsNullOrWhiteSpace(window)) throw new WinCtlException("Say which window the message is for.");
 
-        var target = Target(window)!;
         box = string.IsNullOrWhiteSpace(box) ? null : box.Trim();
-        if (box is not null)
+        var (result, picture) = Draft.Within(DraftLimit, cancelled, draft =>
         {
-            var (x, y, label) = Locate(target, box, null, null);
-            Messages.GuardClick(target, x, y, label);
-            Mouse.Click(x, y, right: false, times: 1);
-            Thread.Sleep(150);
-        }
-        var (result, picture) = Messages.Write(text, target, box);
+            draft.Step("bring the window to the front");
+            var target = Target(window)!;
+            if (box is not null)
+            {
+                draft.Step("find the message box");
+                var (x, y, label) = Locate(target, box, null, null);
+                draft.Step("check what is under the click");
+                Messages.GuardClick(target, x, y, label);
+                draft.Step("click the message box");
+                Mouse.Click(x, y, right: false, times: 1);
+                Thread.Sleep(150);
+            }
+            return Messages.Write(text, target, box, draft);
+        });
         return new CallToolResult { Content = [new TextContentBlock { Text = result }, ImageContentBlock.FromBytes(picture, "image/png")] };
-    });
+    }, QueueLimit);
 
     [Description("Send the message that write_message has written, exactly as the user saw it. Call it only after the user has seen the screenshot and has then said yes. The request to write or send the message, made before the screenshot, is not that yes. Presses Enter once, or clicks the send button.")]
     private static string SendMessage(
@@ -164,13 +175,33 @@ internal static class DesktopTools
             var hits = ScreenItem.Find(items, name!);
             if (hits.Count == 0) throw new WinCtlException($"Nothing in \"{target.Title}\" is labelled '{name}'. Nothing was done. Some apps do not publish their labels. This is what it shows:\n{Show(items, 60)}");
             if (hits.Count > 1) throw new WinCtlException($"'{name}' matches {hits.Count} controls. Nothing was done. Use x and y:\n{string.Join('\n', hits.Take(20))}");
-            (x, y, label) = (hits[0].X, hits[0].Y, hits[0].ToString());
+            (x, y, label) = (hits[0].X, VisibleY(target, hits[0]), hits[0].ToString());
         }
 
         var (left, top) = Windows.Origin(target);
         if (!Windows.Owns(target, left + x.Value, top + y!.Value))
             throw new WinCtlException($"{label} is outside \"{target.Title}\" or covered by another window. Nothing was done.");
         return (left + x.Value, top + y.Value, label);
+    }
+
+    /// <summary>
+    /// The height at which to click a control. Some apps report a text box with all of its scrolled text, so that its middle can
+    /// lie on something else, such as a chat message above it. Then this looks for a part that is really there.
+    /// </summary>
+    private static int VisibleY(WindowInfo target, ScreenItem box)
+    {
+        if (box.Kind != "text box" || box.Height < 40) return box.Y;
+        var (left, top) = Windows.Origin(target);
+        using var probe = new UiProbe();
+        foreach (var part in (double[])[0, 0.25, -0.25, 0.4, -0.4, 0.48, -0.48])
+        {
+            var y = box.Y + (int)(box.Height * part);
+            if (!Windows.Owns(target, left + box.X, top + y)) continue;
+            if (probe.Reaches(box, left + box.X, top + y)) return y;
+            Thread.Sleep(40); // Browsers and Electron apps answer the first question about a place only roughly.
+            if (probe.Reaches(box, left + box.X, top + y)) return y;
+        }
+        return box.Y; // Some apps do not tell what is at a position.
     }
 
     [Description("Turn the mouse wheel in a window, to reach what is out of view. It scrolls what is under the position: a page, or a list or panel inside it. Read the window again afterwards; if nothing changed, that part is at its end or does not scroll. To only read a long page or document, use read_text instead.")]
@@ -253,7 +284,10 @@ internal static class DesktopTools
         while (true)
         {
             var (left, top) = Windows.Origin(window);
-            var items = ScreenReader.Read(Windows.WithPopups(window), left, top);
+            var timing = Timing.Start();
+            var windows = Windows.WithPopups(window);
+            Timing.Log("WithPopups", timing, count: windows.Count);
+            var items = ScreenReader.Read(windows, left, top);
             if (ready(items) || clock.ElapsedMilliseconds > patienceMs) return items;
             Thread.Sleep(100);
         }
@@ -377,12 +411,11 @@ internal static class DesktopTools
     }
 
     // One desktop, one keyboard: run calls one at a time. McpException messages reach the client.
-    private static T Run<T>(Func<T> action)
+    private static T Run<T>(Func<T> action, TimeSpan? patience = null)
     {
-        lock (Desktop)
-        {
-            try { return action(); }
-            catch (WinCtlException e) { throw new McpException(e.Message); }
-        }
+        if (!Desktop.TryEnter(patience ?? Timeout.InfiniteTimeSpan)) throw new McpException("Another call to this server is still running. Nothing was done.");
+        try { return action(); }
+        catch (WinCtlException e) { throw new McpException(e.Message); }
+        finally { Desktop.Exit(); }
     }
 }

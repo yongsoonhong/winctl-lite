@@ -39,21 +39,56 @@ internal static class Messages
         $"{window.Process} \"{window.Title}\" is a chat or mail app, where this could send something that the user has not seen. Nothing was done. "
         + "Use write_message, show the user the screenshot, and use send_message once they agree. Typing in a search box is allowed.");
 
-    public static (string Text, byte[] Picture) Write(string text, WindowInfo window, string? boxName)
+    public static (string Text, byte[] Picture) Write(string text, WindowInfo window, string? boxName, Draft draft)
     {
         pending = null; // Only the latest message can be sent.
+        draft.Step("look at the box with the cursor");
         var (box, before) = Look();
         if (box.Secret) throw new WinCtlException("The cursor is in a password box. Nothing was pasted.");
         if (box.TakesNoText) throw new WinCtlException($"The cursor is not in a text box{(box.Name.Length > 0 ? $" but on '{box.Name}'" : "")}. Nothing was pasted. Give the label of the message box as box.");
 
+        // After an attempt that gave up too early, the text may be there already.
+        var repeated = before is not null && ChatApps.Essence(before) == ChatApps.Essence(text);
+        var (after, arrived, clipboardLost) = repeated ? (before, true, false) : PasteInto(text, window, before, draft);
+
+        draft.Step("check that the window is in front");
+        if (!Windows.IsForeground(window)) throw new WinCtlException($"\"{window.Title}\" is no longer in front, so there is no screenshot. The text may be in its box. It was not sent.");
+        draft.Step("take the screenshot");
+        var picture = Screenshot.Take(window);
+        draft.Step("finish");
+        pending = new(Convert.ToHexString(RandomNumberGenerator.GetBytes(3)), window, boxName, after, Stopwatch.StartNew());
+
+        var notes = new List<string>();
+        if (after is null) notes.Add("This app does not publish what is in the box, so only the screenshot shows whether the text is there.");
+        else if (!arrived) notes.Add("The box does not show the text as it was given. The app may have changed it, turned it into an attachment, or not taken it. Look at the screenshot.");
+        if (!repeated && !string.IsNullOrWhiteSpace(before)) notes.Add("There may already have been text in the box; it would be sent too.");
+        if (clipboardLost) notes.Add("The clipboard held something other than text, such as a picture. It is gone.");
+        return ((repeated ? "This text was already in the box, so it was not pasted again: " : "Pasted ") + $"{text.Length} characters in {window.Process} \"{window.Title}\". NOT SENT.\n"
+            + string.Concat(notes.Select(n => n + "\n"))
+            + $"Now show the user the screenshot ({Screenshot.Location}) and ask whether to send it. Stop and wait for their answer. "
+            + $"Only after they say yes, call send_message with code {pending.Code}.", picture);
+    }
+
+    private static (string? After, bool Arrived, bool ClipboardLost) PasteInto(string text, WindowInfo window, string? before, Draft draft)
+    {
+        text = text.ReplaceLineEndings("\r\n");
+        draft.Step("ask the program that owns the clipboard");
+        Clipboard.RequireOwnerAnswers();
+        draft.Step("read the clipboard");
         var old = Clipboard.Read();
         string? after = null;
         var arrived = false;
+        draft.Step("put the text on the clipboard");
+        uint untouched = Win32.GetClipboardSequenceNumber(), ours = untouched;
         try
         {
-            Clipboard.Write(text.ReplaceLineEndings("\r\n"));
+            try { Clipboard.Write(text); }
+            finally { ours = Win32.GetClipboardSequenceNumber(); }
+            draft.Step("paste");
             if (!Windows.IsForeground(window)) throw new WinCtlException($"\"{window.Title}\" is no longer in front. Nothing was pasted.");
+            draft.ClaimPaste();
             Keyboard.Press(Paste);
+            draft.Step("wait for the text in the box");
             // The app fetches the text a moment later, so the clipboard has to keep it until then.
             var clock = Stopwatch.StartNew();
             do
@@ -63,21 +98,13 @@ internal static class Messages
                 arrived = after is not null && ChatApps.Essence(after).Contains(ChatApps.Essence(text), StringComparison.Ordinal) && after != before;
             } while (clock.ElapsedMilliseconds < (arrived ? 500 : 2000));
         }
-        finally { Clipboard.Write(old.Text); }
-
-        if (!Windows.IsForeground(window)) throw new WinCtlException($"\"{window.Title}\" is no longer in front, so there is no screenshot. The text may be in its box. It was not sent.");
-        var picture = Screenshot.Take(window);
-        pending = new(Convert.ToHexString(RandomNumberGenerator.GetBytes(3)), window, boxName, after, Stopwatch.StartNew());
-
-        var notes = new List<string>();
-        if (after is null) notes.Add("This app does not publish what is in the box, so only the screenshot shows whether the text is there.");
-        else if (!arrived) notes.Add("The box does not show the text as it was given. The app may have changed it, turned it into an attachment, or not taken it. Look at the screenshot.");
-        if (!string.IsNullOrWhiteSpace(before)) notes.Add("There may already have been text in the box; it would be sent too.");
-        if (old.Other) notes.Add("The clipboard held something other than text, such as a picture. It is gone.");
-        return ($"Pasted {text.Length} characters in {window.Process} \"{window.Title}\". NOT SENT.\n"
-            + string.Concat(notes.Select(n => n + "\n"))
-            + $"Now show the user the screenshot ({Screenshot.Location}) and ask whether to send it. Stop and wait for their answer. "
-            + $"Only after they say yes, call send_message with code {pending.Code}.", picture);
+        finally
+        {
+            draft.Mark("restore the clipboard");
+            // Not if the user has copied something else in the meantime.
+            if (ours != untouched && (Win32.GetClipboardSequenceNumber() == ours || Clipboard.Read().Text == text)) Clipboard.Write(old.Text);
+        }
+        return (after, arrived, old.Other);
     }
 
     public static string Send(string code, string? button, Func<WindowInfo, string, (int X, int Y, string Label)> locate)

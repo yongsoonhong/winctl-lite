@@ -1,7 +1,7 @@
 namespace WinCtl.Mcp.Core;
 
 /// <summary>A named thing on screen, such as a button. On is for switches and checkboxes. The position is its center, measured from the window's top-left corner.</summary>
-public sealed record ScreenItem(string Kind, string Name, string AutomationId, int X, int Y, bool? On = null)
+public sealed record ScreenItem(string Kind, string Name, string AutomationId, int X, int Y, bool? On = null, int Height = 0)
 {
     public override string ToString() => $"{Kind} \"{(Name.Length <= 80 ? Name : Name[..79] + "…")}\"{(On is { } on ? on ? " (on)" : " (off)" : "")} at {X},{Y}";
 

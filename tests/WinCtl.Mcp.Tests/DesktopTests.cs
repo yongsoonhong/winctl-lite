@@ -142,6 +142,46 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
     }
 
     [Fact]
+    public async Task Clicks_in_an_open_menu_and_in_a_dialog()
+    {
+        var clicks = new ConcurrentQueue<string>();
+        var window = TestWindow.Open($"winctl popup {Guid.NewGuid():N}", setUp: form =>
+        {
+            var menu = new MenuStrip();
+            var actions = new ToolStripMenuItem("Actions");
+            actions.DropDownItems.Add("Export copy", null, (_, _) => clicks.Enqueue("menu"));
+            menu.Items.Add(actions);
+            var ask = new Button { Text = "Ask me", Left = 10, Top = 50, Width = 100 };
+            ask.Click += (_, _) =>
+            {
+                using var dialog = new Form { Text = "Question", Size = new(300, 140), ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent };
+                var yes = new Button { Text = "Confirm it", Left = 40, Top = 30, Width = 110 };
+                yes.Click += (_, _) => { clicks.Enqueue("dialog"); dialog.Close(); };
+                dialog.Controls.Add(yes);
+                dialog.ShowDialog(form);
+            };
+            form.Controls.Add(ask);
+            form.Controls.Add(menu);
+        });
+        var cursor = Cursor.Position;
+        try
+        {
+            foreach (var name in new[] { "Actions", "Export copy", "Ask me", "Confirm it" })
+            {
+                var result = await server.Call("click", ("window", window.Text), ("name", name));
+                Assert.False(result.Error, result.Text);
+                await Task.Delay(300);
+            }
+            Assert.Equal(["menu", "dialog"], clicks);
+        }
+        finally
+        {
+            Cursor.Position = cursor;
+            window.End();
+        }
+    }
+
+    [Fact]
     public async Task Types_any_language_and_presses_enter()
     {
         var window = TestWindow.Open($"winctl type {Guid.NewGuid():N}", textBox: true);

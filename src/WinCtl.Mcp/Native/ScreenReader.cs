@@ -42,7 +42,8 @@ internal static unsafe partial class ScreenReader
             if (Describe(element, originX, originY) is { } item) items.Add(item);
             return false;
         });
-        return items;
+        // An open menu can be listed twice: as a window of its own, and inside the window that it belongs to.
+        return [.. items.Distinct()];
     }
 
     /// <summary>Shows every control in these windows to the visitor. It returns true to keep one, and then has to free it.</summary>
@@ -60,11 +61,15 @@ internal static unsafe partial class ScreenReader
                 nint root = 0, found = 0;
                 try
                 {
+                    var clock = Timing.Start();
                     // One cached query instead of several cross-process calls per control.
                     if (((delegate* unmanaged<nint, nint, nint*, int>)Method(automation, ElementFromHandle))(automation, window, &root) < 0 || root == 0) continue;
+                    Timing.Log("ElementFromHandle", clock, window);
+                    clock = Timing.Start();
                     if (((delegate* unmanaged<nint, int, nint, nint, nint*, int>)Method(root, FindAllBuildCache))(root, 4 /* descendants */, condition, cache, &found) < 0 || found == 0) continue;
                     int count;
                     if (Get(found, ArrayLength, &count) < 0) continue;
+                    Timing.Log("FindAllBuildCache", clock, window, count);
                     for (var i = 0; i < count; i++)
                     {
                         nint element = 0;
@@ -108,7 +113,7 @@ internal static unsafe partial class ScreenReader
         var name = Text(element, CachedName);
         var id = Text(element, CachedAutomationId);
         if (name.Length == 0 && (id.Length == 0 || kind == "text")) return null;
-        return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY, IsOn(element));
+        return new(kind, name.Length > 0 ? name : id, id, (box.Left + box.Right) / 2 - originX, (box.Top + box.Bottom) / 2 - originY, IsOn(element), box.Bottom - box.Top);
     }
 
     private static bool? IsOn(nint element)

@@ -23,10 +23,30 @@ internal static unsafe class Windows
         return [window.Handle, .. All().Where(w =>
         {
             if (w == window.Handle || !Win32.IsWindowVisible(w)) return false;
-            if (Win32.GetAncestor(w, 3) == root) return true;
+            if (Win32.GetAncestor(w, 3) == root || Owners(w).Contains(window.Handle)) return true;
             Win32.GetWindowThreadProcessId(w, out var owner);
-            return owner == process && !IsSwitchable(w);
+            return owner == process && !IsSwitchable(w) && !BelongsElsewhere(w);
         })];
+    }
+
+    // Many menus have no owner, so being of the same process has to do for them. But Explorer also runs the desktop and the
+    // taskbar, and reading the desktop icons can take seconds.
+    private static readonly HashSet<string> Shell = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
+
+    /// <summary>True for a window of the same process that is no menu or dialog of the window in question.</summary>
+    private static bool BelongsElsewhere(nint window)
+    {
+        if (Win32.DwmGetWindowAttribute(window, 14 /* cloaked */, out var cloaked, 4) == 0 && cloaked != 0) return true;
+        if (!Win32.GetWindowRect(window, out var rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top) return true;
+        if (Shell.Contains(ClassName(window))) return true;
+        // A dialog of another open window, such as a second document.
+        return Owners(window).Any(IsSwitchable);
+    }
+
+    /// <summary>The window that owns this one, the owner of that one, and so on. GA_ROOTOWNER misses the owner of dialogs without the popup style.</summary>
+    private static IEnumerable<nint> Owners(nint window)
+    {
+        for (var depth = 0; depth < 16 && (window = Win32.GetWindow(window, 4 /* GW_OWNER */)) != 0; depth++) yield return window;
     }
 
     public static (int X, int Y) Origin(WindowInfo window) =>
@@ -128,7 +148,7 @@ internal static unsafe class Windows
         do
         {
             var current = Win32.GetForegroundWindow();
-            if (current != 0 && (current == window || Win32.GetAncestor(current, 3) == root)) return true;
+            if (current != 0 && (current == window || Win32.GetAncestor(current, 3) == root || Owners(current).Contains(window))) return true;
             Thread.Sleep(5);
         } while (clock.ElapsedMilliseconds < timeoutMs);
         return false;

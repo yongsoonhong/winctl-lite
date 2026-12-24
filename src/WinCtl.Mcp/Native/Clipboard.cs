@@ -24,6 +24,17 @@ internal static unsafe class Clipboard
         finally { Win32.CloseClipboard(); }
     }
 
+    /// <summary>
+    /// Reading and emptying the clipboard can wait for the program that filled it. If that one hangs, Windows would keep the clipboard
+    /// blocked for everybody, so this asks first whether it still answers.
+    /// </summary>
+    public static void RequireOwnerAnswers()
+    {
+        var owner = Win32.GetClipboardOwner();
+        if (owner == 0 || Win32.SendMessageTimeout(owner, 0 /* WM_NULL */, 0, 0, 0, 1500, out _) != 0 || !Win32.IsWindow(owner)) return;
+        throw new WinCtlException($"{Windows.Describe(owner).Process} was the last to copy something and does not respond, which blocks the clipboard. Nothing was pasted. Try again once it responds.");
+    }
+
     /// <summary>Replaces what is on the clipboard; null empties it. The text stays out of the clipboard history and other devices.</summary>
     public static void Write(string? text)
     {

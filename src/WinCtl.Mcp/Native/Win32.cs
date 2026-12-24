@@ -270,6 +270,11 @@ internal static unsafe partial class Win32
     [LibraryImport("gdiplus")]
     internal static partial int GdipDisposeImage(nint image);
 
+    [LibraryImport("user32")]
+    internal static partial uint GetClipboardSequenceNumber();
+    [LibraryImport("user32")]
+    internal static partial nint GetClipboardOwner();
+
     [LibraryImport("shell32")]
     internal static partial int SHGetKnownFolderItem(in Guid folder, uint flags, nint token, in Guid iid, out IShellItem item);
 }
