@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just fifteen tools and plain text.
+A small, fast MCP server that lets an AI control Windows without screenshots or computer use: just seventeen tools and plain text. The one exception is a message in a chat app, where you see a screenshot before it is sent.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,7 +10,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** A 9 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
-- **Cheap in tokens.** Fifteen tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Seventeen tool definitions and short text replies. Only `write_message` returns an image.
 
 ## Tools
 
@@ -18,6 +18,8 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 |---|---|---|
 | `press_shortcut(keys, window?)` | Presses a shortcut. With `window`, it brings that window to the front first and sends nothing if that fails. | `Ctrl+Shift+Space` |
 | `type_text(text, window?, enter?)` | Types text in any language at the cursor, and presses Enter if asked. It stops if another window comes to the front. | `你好, world` |
+| `write_message(text, window, box?)` | Pastes a whole message into a chat or mail app without sending it, and returns a screenshot for you to check. | `Hi Dana, ...` |
+| `send_message(code, user_said, button?)` | Sends exactly that message, once, after you agreed. Refuses if the text or the open chat has changed. | |
 | `click(name?, x?, y?, window?, button?)` | Clicks a control by its label, or by position. With neither, lists the controls and the text on screen. Left, right or double click. | `Save` |
 | `scroll(direction, steps?, name?, x?, y?, window?)` | Turns the mouse wheel `down`, `up`, `left` or `right` over the middle of the window, a label or a position. | `down` |
 | `read_text(name?, window?, from?)` | Reads what is written in text boxes and documents, also the part that is scrolled out of view. Long texts come in pieces. Skips password boxes. | `Notes` |
@@ -97,18 +99,35 @@ Then tell the AI: *"Replay the winctl script weekly report."* You can also write
 - **One approval covers the whole script.** Read it first. The AI must pass the version that it read, so a script that has changed since then does not run.
 - Not recorded: dragging, windows with higher privileges, and which file you opened from the desktop or taskbar.
 
+## Messages: you look first
+
+In chat and mail apps, Enter can send a message that nobody has checked. So the AI writes one in two steps:
+
+1. `write_message` puts the whole text on the clipboard and pastes it, so line breaks stay line breaks. Nothing is sent. It returns a screenshot of the window and also saves it as `%TEMP%\winctl-lite\before-sending.png`.
+2. After you agree, `send_message` presses Enter once or clicks the send button. If the text in the box or the window's title is different by then, it sends nothing.
+
+In apps that it knows as chat or mail (WhatsApp, Teams, Slack, WeChat, Outlook, Claude, ChatGPT and others, also in a browser), `type_text`, Enter and clicks on "Send" are refused outside a search box. Add more by process name: `WINCTL_CHAT_APPS=MyChat,OtherChat`.
+
+What this cannot promise:
+
+- **The server cannot see whether you were shown the screenshot or said yes.** It hands both to the AI and tells it to wait. For a real stop, keep your client's approval prompt on for `send_message`.
+- An AI client in a terminal cannot display pictures; open the file instead.
+- Chat apps that it does not know are not protected, nor are recorded scripts, the shortcuts and scripts of other tools, or apps that send as soon as text is pasted.
+- Some apps do not publish what is in their box. Then only the screenshot shows whether the text is right.
+- Your clipboard is put back if it held text. A picture or files on it are lost.
+
 ## Security
 
 This server gives an AI your keyboard and mouse. It can do almost anything that you can do at the PC, with your accounts and files.
 
 - **Text on screen can trick the AI (prompt injection).** A web page, email, document or window title can contain hidden or fake instructions, such as "open Win+R and run this". The AI may follow them, and this server cannot tell the difference. Be careful with pages and files that you do not trust, and close windows with private or important content first.
 - **Do not run it as administrator,** and do not run your AI client as administrator either. Windows would then let the AI control administrator apps too, and a mistake could change the whole system.
-- **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app`, `close_window` and `replay_script` unless you trust the task, and read what will be sent before you allow it.
+- **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app`, `close_window`, `send_message` and `replay_script` unless you trust the task, and read what will be sent before you allow it.
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
 - Window titles, the labels and text that `click` lists, and what `read_text` reads are sent to the AI client. They can contain private text. `read_text` also returns text that is scrolled out of view.
 - `read_text` skips boxes that are marked as password boxes or have a label such as "PIN". Some apps do not mark them, so close windows with secrets first.
 - Scripts are plain text and can contain what you typed. Replay only scripts that you recorded or have read.
-- The program makes no network connections. The only files it writes are the scripts that you record.
+- The program makes no network connections. The only files it writes are the scripts that you record and the latest screenshot of a message, which is deleted once the message is sent.
 
 ## Limits
 
@@ -150,7 +169,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: fifteen tools, no screenshots.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: seventeen tools, and a screenshot only of a message that waits to be sent.
 
 ## Build and test
 
