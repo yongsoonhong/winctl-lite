@@ -56,14 +56,17 @@ public sealed class WindowTests(Server server) : IClassFixture<Server>
             Assert.DoesNotContain("4711", all);
             Assert.Contains("password box", await Ok("read_text", ("window", form.Text), ("name", "Entry")));
 
+            // Windows names a rich text box itself and ignores its AccessibleName.
+            var notes = Regex.Match(all, "document \"([^\"]+)\"").Groups[1].Value;
+
             // Piece by piece, up to the end that is far out of view.
             var (text, from) = ("", 0);
             for (var i = 0; i < 20; i++)
             {
-                var piece = await Ok("read_text", ("window", form.Text), ("name", "Notes"), ("from", from));
+                var piece = await Ok("read_text", ("window", form.Text), ("name", notes), ("from", from));
                 var next = Regex.Match(piece, @"\n\.\.\. goes on; continue with name and from (\d+)$");
                 var body = next.Success ? piece[..next.Index] : piece;
-                text += body[(body.IndexOf("Notes\"", StringComparison.Ordinal) is var at ? body.IndexOf('\n', at) + 1 : 0)..];
+                text += body[(body.IndexOf($"{notes}\"", StringComparison.Ordinal) is var at ? body.IndexOf('\n', at) + 1 : 0)..];
                 if (!next.Success) break;
                 from = int.Parse(next.Groups[1].Value);
             }
