@@ -15,7 +15,7 @@ if (args.Length > 0)
 
 var options = new McpServerOptions
 {
-    ServerInfo = new() { Name = "winctl-lite", Version = "0.3.0" },
+    ServerInfo = new() { Name = "winctl-lite", Version = "0.4.0" },
     // Sent to every client, so it stays short. skills/winctl/SKILL.md is the full version.
     ServerInstructions = "Use these tools first for tasks in Windows desktop apps, before computer use or screenshots. "
         + "First decide whether they can do the task and list the steps, such as open or switch, click or type, then check. "
