@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有十七个工具，只返回文字。唯一的例外：在聊天程序里发消息前，会先给你看截图。
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有十八个工具，只返回文字。唯一的例外：在聊天程序里发消息前，会先给你看截图。
 
 ![演示：打开计算器，算 7 × 6，打开字符映射表，切回计算器并关闭字符映射表](docs/demo.gif)
 
@@ -20,8 +20,9 @@
 | `type_text(text, window?, enter?)` | 在光标处输入任何语言的文字，可选输入后按 Enter。中途有别的窗口跑到最前就停止。 | `你好, world` |
 | `write_message(text, window, box?)` | 把整条消息贴进聊天或邮件程序，不发送，并返回截图给你检查。 | `你好 Dana，……` |
 | `send_message(code, user_said, button?)` | 你同意后，把刚才那条消息发送一次。文字或打开的聊天变了就不发。 | |
-| `click(name?, x?, y?, window?, button?)` | 按名字或位置点击。两者都不给就列出可点的东西和画面上的文字。支持左键、右键、双击。 | `Save` |
-| `scroll(direction, steps?, name?, x?, y?, window?)` | 滚动鼠标滚轮：`down`、`up`、`left`、`right`。默认在窗口中间滚，也可以指定名字或位置。 | `down` |
+| `click(name?, x?, y?, window?, button?, real_mouse?)` | 按名字或位置点击，不动你的鼠标。两者都不给就列出可点的东西和画面上的文字。支持左键、右键、双击。 | `Save` |
+| `fill_text(text, window, name?, append?)` | 直接把文字放进输入框，不用鼠标、键盘和剪贴板，窗口也不用到前面。 | `Paris` |
+| `scroll(direction, steps?, name?, x?, y?, window?, real_mouse?)` | 滚动鼠标滚轮：`down`、`up`、`left`、`right`。默认在窗口中间滚，也可以指定名字或位置。 | `down` |
 | `read_text(name?, window?, from?)` | 读出文本框和文档里写的内容，包括滚出画面的部分。太长就分段读，跳过密码框。 | `Notes` |
 | `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
@@ -128,6 +129,15 @@ click "Send" at 55,177
 - `read_text` 会跳过标明是密码的框，以及名字像“密码”“PIN”的框。有些程序不会标明，所以请先关掉有机密内容的窗口。
 - 脚本是纯文本，可能包含你输入过的内容。只重放自己录的或看过的脚本。
 - 程序不联网，只会写入你录制的脚本，以及最近一条消息的截图；消息发送后截图会删除。
+
+## AI 自己的鼠标（测试版）
+
+Windows 只有一个系统鼠标，所以 AI 不会真的多出一个鼠标。`click`、`scroll` 和 `fill_text` 改成直接请程序按下按钮、滚动或写入文字，和屏幕阅读器用的是同一套接口。你可以同时用鼠标、打字、复制，窗口也可以被别的窗口挡住。青蓝色箭头只是一幅画，用来显示 AI 在操作哪里；它贴在那个窗口上面，不会盖住你自己的窗口。
+
+- 程序不支持时什么都不做，并直接告诉 AI。只有 AI 明确传入 `real_mouse`，才会把窗口切到前面、借用真鼠标，用完放回原处。
+- 右键、拖动、滑块、在输入框里放光标，以及大多数游戏和自绘界面，只能用真鼠标。
+- `type_text`、`press_shortcut`、`write_message`、`send_message` 和重放脚本仍然要用键盘和最前面的窗口；写消息还会借用剪贴板。
+- 有些程序被点击后会自己跳到最前面，拦不住。
 
 ## 限制
 

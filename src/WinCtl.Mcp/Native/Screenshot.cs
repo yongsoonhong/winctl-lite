@@ -14,6 +14,7 @@ internal static unsafe class Screenshot
     /// <summary>Takes the window as it is on screen now. It has to be in front.</summary>
     public static byte[] Take(WindowInfo window)
     {
+        GhostPointer.Hide();
         var area = Arranger.Visible(window);
         var scale = Math.Min(1.0, (double)LongestSide / Math.Max(area.Width, area.Height));
         int width = Math.Max(1, (int)(area.Width * scale)), height = Math.Max(1, (int)(area.Height * scale));

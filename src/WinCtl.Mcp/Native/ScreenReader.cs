@@ -10,11 +10,11 @@ namespace WinCtl.Mcp.Native;
 /// </summary>
 internal static unsafe partial class ScreenReader
 {
-    private static readonly Guid AutomationClass = new("ff48dba4-60ef-4201-aa87-54103eef594e");
-    private static readonly Guid AutomationInterface = new("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee");
+    private static readonly Guid AutomationClass = new("e22ad333-b25f-460c-83d0-0581107395c9");
+    private static readonly Guid AutomationInterface = new("34723aff-0c9d-49d0-9896-7ab52df8cd8a");
 
     private const int Release = 2;
-    private const int ElementFromHandle = 6, ControlViewCondition = 18, CreateCacheRequest = 20; // IUIAutomation
+    private const int ElementFromHandle = 6, ControlViewCondition = 18, CreateCacheRequest = 20, PutAutoSetFocus = 59; // IUIAutomation, IUIAutomation2
     private const int AddProperty = 3; // IUIAutomationCacheRequest
     private const int ArrayLength = 3, ArrayItem = 4; // IUIAutomationElementArray
     private const int FindAllBuildCache = 8, CachedValue = 12, CachedIsEnabled = 60, CachedIsOffscreen = 70, CachedBoundingRectangle = 75; // IUIAutomationElement
@@ -88,6 +88,9 @@ internal static unsafe partial class ScreenReader
     internal static nint CreateAutomation()
     {
         Marshal.ThrowExceptionForHR(CoCreateInstance(AutomationClass, 0, 1 /* in-process */, AutomationInterface, out var automation));
+        // By default, Windows first moves the focus to a control that is about to be operated, and waits up to two seconds for that.
+        // The focus belongs to the user.
+        _ = ((delegate* unmanaged<nint, int, int>)Method(automation, PutAutoSetFocus))(automation, 0);
         return automation;
     }
 

@@ -239,6 +239,8 @@ public sealed class MessageTests(ChatServer chat) : IClassFixture<ChatServer>
             ("press_shortcut", [("keys", "Enter")]),
             ("press_shortcut", [("keys", "Ctrl+Enter")]),
             ("click", [("name", "Send")]),
+            ("click", [("name", "Send"), ("real_mouse", true)]),
+            ("fill_text", [("text", "hi"), ("name", "Type a message")]),
             ("click", [("x", int.Parse(position.Groups[1].Value)), ("y", int.Parse(position.Groups[2].Value))]),
         ];
         foreach (var (tool, arguments) in ways)

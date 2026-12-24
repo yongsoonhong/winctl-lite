@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows without screenshots or computer use: just seventeen tools and plain text. The one exception is a message in a chat app, where you see a screenshot before it is sent.
+A small, fast MCP server that lets an AI control Windows without screenshots or computer use: just eighteen tools and plain text. The one exception is a message in a chat app, where you see a screenshot before it is sent.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -20,8 +20,9 @@ A small, fast MCP server that lets an AI control Windows without screenshots or 
 | `type_text(text, window?, enter?)` | Types text in any language at the cursor, and presses Enter if asked. It stops if another window comes to the front. | `你好, world` |
 | `write_message(text, window, box?)` | Pastes a whole message into a chat or mail app without sending it, and returns a screenshot for you to check. | `Hi Dana, ...` |
 | `send_message(code, user_said, button?)` | Sends exactly that message, once, after you agreed. Refuses if the text or the open chat has changed. | |
-| `click(name?, x?, y?, window?, button?)` | Clicks a control by its label, or by position. With neither, lists the controls and the text on screen. Left, right or double click. | `Save` |
-| `scroll(direction, steps?, name?, x?, y?, window?)` | Turns the mouse wheel `down`, `up`, `left` or `right` over the middle of the window, a label or a position. | `down` |
+| `click(name?, x?, y?, window?, button?, real_mouse?)` | Clicks a control by its label, or by position, without your mouse. With neither, lists the controls and the text on screen. Left, right or double click. | `Save` |
+| `fill_text(text, window, name?, append?)` | Puts text in a text box without the mouse, keyboard or clipboard, also in a window behind others. | `Paris` |
+| `scroll(direction, steps?, name?, x?, y?, window?, real_mouse?)` | Turns the mouse wheel `down`, `up`, `left` or `right` over the middle of the window, a label or a position. | `down` |
 | `read_text(name?, window?, from?)` | Reads what is written in text boxes and documents, also the part that is scrolled out of view. Long texts come in pieces. Skips password boxes. | `Notes` |
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
@@ -128,6 +129,15 @@ This server gives an AI your keyboard and mouse. It can do almost anything that 
 - `read_text` skips boxes that are marked as password boxes or have a label such as "PIN". Some apps do not mark them, so close windows with secrets first.
 - Scripts are plain text and can contain what you typed. Replay only scripts that you recorded or have read.
 - The program makes no network connections. The only files it writes are the scripts that you record and the latest screenshot of a message, which is deleted once the message is sent.
+
+## The AI's own pointer (preview)
+
+Windows has only one mouse pointer, so the AI does not really get a second one. Instead, `click`, `scroll` and `fill_text` ask the app itself to press a button, scroll or take a text, through the interface that screen readers use. You can go on using the mouse, typing and copying, and the window can be behind others. The teal and blue arrow is only a drawing that shows where the AI is working. It lies on that window and never covers yours.
+
+- If an app does not support this, nothing happens and the AI is told so. Only if it then passes `real_mouse` does the window come to the front and the real mouse move; it is put back afterwards.
+- Right clicks, dragging, sliders, placing the cursor in a text box, and most games and custom interfaces need the real mouse.
+- `type_text`, `press_shortcut`, `write_message`, `send_message` and replays still use the keyboard and the window in front. Writing a message also borrows the clipboard.
+- Some apps come to the front by themselves when they are clicked. That cannot be prevented.
 
 ## Limits
 

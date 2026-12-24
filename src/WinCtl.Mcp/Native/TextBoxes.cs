@@ -47,6 +47,63 @@ internal static unsafe class TextBoxes
         finally { Release(boxes); }
     }
 
+    /// <summary>Puts text into one box by asking the app, without the keyboard, the mouse or the front.</summary>
+    public static string Fill(WindowInfo window, string? name, string text, bool append)
+    {
+        var boxes = new List<Box>();
+        try
+        {
+            IReadOnlyList<Box> hits;
+            for (var clock = Stopwatch.StartNew(); ; Thread.Sleep(100))
+            {
+                Release(boxes);
+                Find(window, boxes);
+                hits = name is null ? boxes.FindAll(b => !b.Offscreen) : Matching(boxes, name);
+                if (hits.Count > 0 || clock.ElapsedMilliseconds > 1500) break;
+            }
+            if (hits.Count != 1)
+                throw new WinCtlException($"{(hits.Count == 0 ? "No text box matches" : $"{hits.Count} text boxes match")}. Nothing was written. {(boxes.Count == 0 ? $"\"{window.Title}\" publishes no text boxes." : "Say with name which one:\n" + string.Join('\n', boxes.Take(MaxBoxes).Select(b => b.Label)))}");
+
+            var box = hits[0];
+            if (box.Secret) throw new WinCtlException($"{box.Label} is a password box. Nothing was written; the user has to do this step.");
+            if (ChatApps.IsChat(window.Process, window.Title) && !ChatApps.IsSearch(box.Name)) throw Tools.Messages.Refused(window);
+            var value = Pattern(box.Element, ValuePattern);
+            if (value == 0) throw NoDirectWriting(box);
+            nint content = 0;
+            try
+            {
+                int locked;
+                if (ScreenReader.Get(value, 5 /* CurrentIsReadOnly */, &locked) < 0 || locked != 0) throw NoDirectWriting(box);
+                var old = Value(box.Element) ?? "";
+                var wanted = (append ? old + text : text).ReplaceLineEndings("\r\n");
+                OwnPointer.Show(window, box.Element);
+                content = Marshal.StringToBSTR(wanted);
+                var result = OwnPointer.Within(() => ((delegate* unmanaged<nint, nint, int>)ScreenReader.Method(value, 3 /* SetValue */))(value, content));
+                if (result is null)
+                {
+                    value = content = 0; // Still in use, so they must not be freed.
+                    throw new WinCtlException($"{window.Process} has not answered yet. The text may still arrive, so check with read_text before trying again.");
+                }
+                if (result < 0) throw NoDirectWriting(box);
+
+                // Some apps say yes and do nothing, or change the text.
+                string? now = null;
+                for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 1000; Thread.Sleep(50))
+                    if (Same(now = Value(box.Element), wanted)) break;
+                return !Same(now, wanted)
+                    ? $"Asked {window.Process} to put the text in {box.Label}, but the box shows something else now. Check it with read_text."
+                    : $"{(append ? "Added" : old.Length > 0 ? $"Replaced the {old.Length} characters that were there with" : "Wrote")} {text.Length} characters in {box.Label} in {window.Process} \"{window.Title}\", without the mouse, the keyboard or bringing the window to the front.";
+            }
+            finally { ScreenReader.Free(value); Marshal.FreeBSTR(content); }
+        }
+        finally { Release(boxes); }
+    }
+
+    private static bool Same(string? a, string b) => a is not null && a.ReplaceLineEndings("\n").TrimEnd('\n') == b.ReplaceLineEndings("\n").TrimEnd('\n');
+
+    private static WinCtlException NoDirectWriting(Box box) =>
+        new($"The app does not let other programs write into {box.Label} directly. Nothing was written. Click the box and use type_text, which needs the keyboard and brings the window to the front.");
+
     private static string Show(Box box, int from, int max)
     {
         if (box.Secret) return $"{box.Label}: a password box, so it was not read.";

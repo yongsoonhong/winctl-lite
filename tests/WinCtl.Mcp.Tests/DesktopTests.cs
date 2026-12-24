@@ -105,7 +105,7 @@ public sealed class DesktopTests(Server server) : IClassFixture<Server>
         {
             async Task<string> Click(bool error, params (string, object)[] arguments)
             {
-                var result = await server.Call("click", [("window", window.Text), .. arguments]);
+                var result = await server.Call("click", [("window", window.Text), ("real_mouse", true), .. arguments]);
                 Assert.True(error == result.Error, result.Text);
                 await Task.Delay(100);
                 return result.Text;

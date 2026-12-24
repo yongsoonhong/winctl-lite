@@ -104,14 +104,14 @@ public sealed class WindowTests(Server server) : IClassFixture<Server>
         var cursor = Cursor.Position;
         try
         {
-            await Ok("scroll", ("direction", "down"), ("window", form.Text), ("name", "Pear 3"));
+            await Ok("scroll", ("direction", "down"), ("window", form.Text), ("name", "Pear 3"), ("real_mouse", true));
             var down = await Settled(right, t => t > 0);
             Assert.True(down > 0);
             Assert.Equal(0, Top(left));
-            await Ok("scroll", ("direction", "up"), ("steps", 50), ("window", form.Text), ("name", $"Pear {down + 3}"));
+            await Ok("scroll", ("direction", "up"), ("steps", 50), ("window", form.Text), ("name", $"Pear {down + 3}"), ("real_mouse", true));
             Assert.Equal(0, await Settled(right, t => t == 0));
 
-            var outside = await server.Call("scroll", ("direction", "down"), ("window", form.Text), ("x", -50), ("y", -50));
+            var outside = await server.Call("scroll", ("direction", "down"), ("window", form.Text), ("x", -50), ("y", -50), ("real_mouse", true));
             Assert.True(outside.Error);
             Assert.Contains("steps must be", (await server.Call("scroll", ("direction", "down"), ("steps", 51))).Text);
         }

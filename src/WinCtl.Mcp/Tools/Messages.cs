@@ -35,7 +35,7 @@ internal static class Messages
         if (ChatApps.IsSend(label) || ChatApps.IsSend(there?.Name ?? "")) throw Refused(window);
     }
 
-    private static WinCtlException Refused(WindowInfo window) => new(
+    internal static WinCtlException Refused(WindowInfo window) => new(
         $"{window.Process} \"{window.Title}\" is a chat or mail app, where this could send something that the user has not seen. Nothing was done. "
         + "Use write_message, show the user the screenshot, and use send_message once they agree. Typing in a search box is allowed.");
 

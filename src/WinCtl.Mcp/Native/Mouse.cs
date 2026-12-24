@@ -45,5 +45,15 @@ internal static class Mouse
         }
     }
 
+    /// <summary>Runs something that moves the pointer, and then puts it back, unless the user has moved it in the meantime.</summary>
+    public static void AndBack(Action action)
+    {
+        var known = Win32.GetCursorPos(out var before);
+        action();
+        if (!known || !Win32.GetCursorPos(out var clicked)) return;
+        Thread.Sleep(80); // The app may still ask where the pointer is.
+        if (Win32.GetCursorPos(out var now) && now.X == clicked.X && now.Y == clicked.Y) Win32.SetCursorPos(before.X, before.Y);
+    }
+
     private static int Absolute(int offset, int size) => (int)(((long)offset * 65536 + size - 1) / size);
 }

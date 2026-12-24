@@ -60,12 +60,12 @@ public sealed class RecordTests(Server server) : IClassFixture<Server>
             await Task.Delay(1500);
 
             var window = ("window", (object)form.Text);
-            await Do("click", ("name", "Customer"), window);
+            await Do("click", ("name", "Customer"), ("real_mouse", true), window);
             await Do("type_text", ("text", "小明 \"A\" 👋"), window);
             await Do("press_shortcut", ("keys", "Tab"), window);
             await Do("type_text", ("text", "hunter2"), window);
             await Do("press_shortcut", ("keys", "F5"), window);
-            await Do("click", ("name", "Save"), window);
+            await Do("click", ("name", "Save"), ("real_mouse", true), window);
             await Do("press_shortcut", ("keys", "Ctrl+Shift+F12"), window);
             for (var i = 0; i < 50 && !File.Exists(file); i++) await Task.Delay(100);
             Assert.True(File.Exists(file), "The recorder saved nothing.");

@@ -30,7 +30,10 @@ Turn the request into winctl calls, and tell the user the plan in one line. Exam
 Choosing actions:
 - **Always pass `window`**, by id once you know it. Otherwise the input goes to whatever is in front.
 - Prefer a shortcut you are sure of (`Ctrl+L` for a browser's address bar), then `click` by label, then `click` by position.
-- Before typing, put the cursor in the right box with a shortcut or a click.
+- The user may be working at the same time. `click`, `scroll` and `fill_text` leave their mouse, keyboard and clipboard alone and work in a window behind others. `type_text`, `press_shortcut`, `write_message` and `real_mouse` bring the window to the front and interrupt them.
+- To write in a text box, use `fill_text` first. It replaces what is there unless you set `append`.
+- If `click` or `scroll` says that the app needs the real mouse, ask the user before you repeat it with `real_mouse`, unless they have already allowed it.
+- Before typing with `type_text`, put the cursor in the right box with a shortcut, or a click with `real_mouse`.
 - To know what a text box, note, email or web page says, use `read_text`, not `click`: the click list has only labels and short texts. It also reads what is out of view, so do not scroll just to read. If it shows several boxes, call it again with the `name` of the right one.
 - To click something that is out of view, `scroll`, then read the list again, because every position has changed. If the list is the same as before, that part is at its end; give a `name` or position inside the part that should move.
 - Use the labels you were shown. Calculator's button is "Seven", not "7".
