@@ -211,6 +211,65 @@ internal static unsafe partial class Win32
     [LibraryImport("kernel32")]
     internal static partial int LCIDToLocaleName(uint locale, char* name, int size, uint flags);
 
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool OpenClipboard(nint owner);
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseClipboard();
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EmptyClipboard();
+    [LibraryImport("user32")]
+    internal static partial int CountClipboardFormats();
+    [LibraryImport("user32")]
+    internal static partial nint GetClipboardData(uint format);
+    [LibraryImport("user32")]
+    internal static partial nint SetClipboardData(uint format, nint data);
+    [LibraryImport("user32", EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint RegisterClipboardFormat(string name);
+    [LibraryImport("kernel32")]
+    internal static partial nint GlobalAlloc(uint flags, nuint size);
+    [LibraryImport("kernel32")]
+    internal static partial nint GlobalFree(nint memory);
+    [LibraryImport("kernel32")]
+    internal static partial nint GlobalLock(nint memory);
+    [LibraryImport("kernel32")]
+    internal static partial int GlobalUnlock(nint memory);
+
+    [LibraryImport("user32")]
+    internal static partial nint GetDC(nint window);
+    [LibraryImport("user32")]
+    internal static partial int ReleaseDC(nint window, nint dc);
+    [LibraryImport("gdi32")]
+    internal static partial nint CreateCompatibleDC(nint dc);
+    [LibraryImport("gdi32")]
+    internal static partial int DeleteDC(nint dc);
+    [LibraryImport("gdi32")]
+    internal static partial nint CreateCompatibleBitmap(nint dc, int width, int height);
+    [LibraryImport("gdi32")]
+    internal static partial nint SelectObject(nint dc, nint item);
+    [LibraryImport("gdi32")]
+    internal static partial int DeleteObject(nint item);
+    [LibraryImport("gdi32")]
+    internal static partial int SetStretchBltMode(nint dc, int mode);
+    [LibraryImport("gdi32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool StretchBlt(nint to, int x, int y, int width, int height, nint from, int fromX, int fromY, int fromWidth, int fromHeight, uint operation);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct GdiplusInput { public uint Version; public nint DebugCallback; public int NoBackgroundThread; public int NoExternalCodecs; }
+    [LibraryImport("gdiplus")]
+    internal static partial int GdiplusStartup(out nint token, GdiplusInput* input, nint output);
+    [LibraryImport("gdiplus")]
+    internal static partial void GdiplusShutdown(nint token);
+    [LibraryImport("gdiplus")]
+    internal static partial int GdipCreateBitmapFromHBITMAP(nint bitmap, nint palette, out nint image);
+    [LibraryImport("gdiplus", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int GdipSaveImageToFile(nint image, string path, in Guid encoder, nint parameters);
+    [LibraryImport("gdiplus")]
+    internal static partial int GdipDisposeImage(nint image);
+
     [LibraryImport("shell32")]
     internal static partial int SHGetKnownFolderItem(in Guid folder, uint flags, nint token, in Guid iid, out IShellItem item);
 }

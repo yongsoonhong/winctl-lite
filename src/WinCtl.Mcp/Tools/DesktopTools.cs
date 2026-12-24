@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using WinCtl.Mcp.Core;
 using WinCtl.Mcp.Native;
@@ -15,6 +16,8 @@ internal static class DesktopTools
     [
         McpServerTool.Create(PressShortcut, new() { Name = "press_shortcut" }),
         McpServerTool.Create(TypeText, new() { Name = "type_text" }),
+        McpServerTool.Create(WriteMessage, new() { Name = "write_message" }),
+        McpServerTool.Create(SendMessage, new() { Name = "send_message", Destructive = true }),
         McpServerTool.Create(Click, new() { Name = "click" }),
         McpServerTool.Create(Scroll, new() { Name = "scroll" }),
         McpServerTool.Create(ReadText, new() { Name = "read_text", ReadOnly = true }),
@@ -43,6 +46,7 @@ internal static class DesktopTools
     {
         var shortcut = Shortcut.Parse(keys);
         var target = Target(window);
+        if (target is not null && ChatApps.Sends(shortcut)) Messages.Guard(target);
         Keyboard.Press(shortcut);
         return $"Pressed {shortcut.Display}" + (target is null ? "." : $" in {target.Process} \"{target.Title}\".");
     });
@@ -70,7 +74,7 @@ internal static class DesktopTools
         return (opened, null);
     }
 
-    [Description("Type text, in any language, where the cursor is: in the window in front, or in the given window after bringing it to the front. It does not choose a text box; use a shortcut to focus one if needed.")]
+    [Description("Type text, in any language, where the cursor is: in the window in front, or in the given window after bringing it to the front. It does not choose a text box; use a shortcut to focus one if needed. For a message in a chat or mail app, use write_message.")]
     private static string TypeText(
         [Description("The text. A line break presses Enter, which sends the message in many chat apps.")] string text,
         [Description("Optional window title, process name or id. Nothing is typed unless this window is in front.")] string? window = null,
@@ -82,10 +86,44 @@ internal static class DesktopTools
         if (enter) text += "\n";
 
         var target = Target(window) ?? throw new WinCtlException("No window is in front, so there is nowhere to type.");
+        Messages.Guard(target);
         var typed = Keyboard.Type(text, () => Windows.IsForeground(target));
         if (typed < text.Length)
             throw new WinCtlException($"Stopped after {typed} of {text.Length} characters, because \"{target.Title}\" was no longer in front or Windows blocked the input.");
         return $"Typed {text.Length - (enter ? 1 : 0)} characters{(enter ? " and pressed Enter" : "")} in {target.Process} \"{target.Title}\".";
+    });
+
+    [Description("Write a message in a chat or mail app without sending it. Pastes the whole text at once, so line breaks do not send it, and returns a screenshot. Then show the user the screenshot, ask whether to send it, and end your turn: never send in the same turn.")]
+    private static CallToolResult WriteMessage(
+        [Description("The whole message.")] string text,
+        [Description("Window title, process name or id. Open the right chat first.")] string window,
+        [Description("Optional label of the message box, to click it first. Default: the box that has the cursor.")] string? box = null) => Run(() =>
+    {
+        if (string.IsNullOrWhiteSpace(text)) throw new WinCtlException("The text is empty.");
+        if (text.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t'))) throw new WinCtlException("The text contains control characters.");
+        if (string.IsNullOrWhiteSpace(window)) throw new WinCtlException("Say which window the message is for.");
+
+        var target = Target(window)!;
+        box = string.IsNullOrWhiteSpace(box) ? null : box.Trim();
+        if (box is not null)
+        {
+            var (x, y, label) = Locate(target, box, null, null);
+            Messages.GuardClick(target, x, y, label);
+            Mouse.Click(x, y, right: false, times: 1);
+            Thread.Sleep(150);
+        }
+        var (result, picture) = Messages.Write(text, target, box);
+        return new CallToolResult { Content = [new TextContentBlock { Text = result }, ImageContentBlock.FromBytes(picture, "image/png")] };
+    });
+
+    [Description("Send the message that write_message has written, exactly as the user saw it. Call it only after the user has seen the screenshot and has then said yes. The request to write or send the message, made before the screenshot, is not that yes. Presses Enter once, or clicks the send button.")]
+    private static string SendMessage(
+        [Description("The code from write_message.")] string code,
+        [Description("The user's own words that allowed it after they saw the screenshot, quoted exactly.")] string user_said,
+        [Description("Optional label of the send button, for apps where Enter starts a new line.")] string? button = null) => Run(() =>
+    {
+        if (string.IsNullOrWhiteSpace(user_said)) throw new WinCtlException("The user has not agreed yet. Nothing was sent. Show them the screenshot and wait for their answer.");
+        return Messages.Send(code, string.IsNullOrWhiteSpace(button) ? null : button.Trim(), (target, name) => Locate(target, name, null, null));
     });
 
     [Description("Click a button, link, menu item or other control by its label. Without a name or position, nothing is clicked: it lists the controls and the text in the window, which is also the way to see the screen or check a result. For what is written in a text box or document, use read_text.")]
@@ -110,6 +148,7 @@ internal static class DesktopTools
 
         var target = Target(window) ?? throw new WinCtlException("No window is in front.");
         var (screenX, screenY, label) = Locate(target, name, x, y);
+        if (button != "right") Messages.GuardClick(target, screenX, screenY, label);
         Mouse.Click(screenX, screenY, button == "right", button == "double" ? 2 : 1);
         Thread.Sleep(80); // Lets the app react, so that text typed next lands in the box just clicked.
         return $"{button switch { "right" => "Right-clicked", "double" => "Double-clicked", _ => "Clicked" }} {label} in {target.Process} \"{target.Title}\".";
@@ -338,7 +377,7 @@ internal static class DesktopTools
     }
 
     // One desktop, one keyboard: run calls one at a time. McpException messages reach the client.
-    private static string Run(Func<string> action)
+    private static T Run<T>(Func<T> action)
     {
         lock (Desktop)
         {

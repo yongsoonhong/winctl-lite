@@ -6,7 +6,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     public async Task Lists_its_tools()
     {
         var tools = await server.Client.ListToolsAsync();
-        Assert.Equal(["arrange_window", "brightness", "click", "close_window", "media", "open_app", "press_shortcut", "read_script", "read_text", "replay_script", "scroll", "sound", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
+        Assert.Equal(["arrange_window", "brightness", "click", "close_window", "media", "open_app", "press_shortcut", "read_script", "read_text", "replay_script", "scroll", "send_message", "sound", "switch_display", "switch_window", "type_text", "write_message"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
@@ -45,6 +45,9 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("close_window", "query", "no-such-window-7f3a", "No open window matches")]
     [InlineData("click", "button", "middle", "left, right or double")]
     [InlineData("click", "x", 5, "both x and y")]
+    [InlineData("write_message", "text", " ", "text is empty")]
+    [InlineData("send_message", "user_said", " ", "not agreed yet")]
+    [InlineData("send_message", "code", "7F3A00", "No message is waiting")]
     [InlineData("scroll", "direction", "sideways", "down, up, left or right")]
     [InlineData("read_text", "from", -1, "0 or more")]
     [InlineData("read_text", "window", "no-such-window-7f3a", "No open window matches")]
@@ -65,7 +68,14 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("open_app", "name", @"tools\app.exe", "full path")]
     public async Task Failures_reach_the_client_with_a_reason(string tool, string argument, object value, string reason)
     {
-        var (error, text) = await server.Call(tool, (argument, value));
+        // Arguments that a tool requires, for the rows that are about another one.
+        (string, object)[] others = tool switch
+        {
+            "write_message" => [("window", "no-such-window-7f3a")],
+            "send_message" => argument == "code" ? [("user_said", "yes")] : [("code", "7F3A00")],
+            _ => [],
+        };
+        var (error, text) = await server.Call(tool, [(argument, value), .. others]);
         Assert.True(error);
         Assert.Contains(reason, text);
     }

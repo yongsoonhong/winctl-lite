@@ -86,7 +86,7 @@ internal static unsafe class Arranger
     }
 
     /// <summary>The window as people see it, without the invisible border.</summary>
-    private static Area Visible(WindowInfo window)
+    internal static Area Visible(WindowInfo window)
     {
         if (Win32.DwmGetWindowRect(window.Handle, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out var rect, sizeof(Win32.Rect)) != 0
             && !Win32.GetWindowRect(window.Handle, out rect)) throw Closed(window);
