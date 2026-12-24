@@ -30,8 +30,8 @@ internal static class Mouse
         if (sent != inputs.Length) throw new WinCtlException("Windows blocked the click. The screen may be locked.");
     }
 
-    /// <summary>Moves the pointer to a screen position and turns the wheel there.</summary>
-    public static unsafe void Scroll(int x, int y, int notches)
+    /// <summary>Moves the pointer to a screen position and turns the wheel there. Positive is up, or right when sideways.</summary>
+    public static unsafe void Scroll(int x, int y, int notches, bool sideways = false)
     {
         int left = Win32.GetSystemMetrics(76), top = Win32.GetSystemMetrics(77);
         var move = new Win32.Input { Data = new() { Mouse = new() { X = Absolute(x - left, Win32.GetSystemMetrics(78)), Y = Absolute(y - top, Win32.GetSystemMetrics(79)), Flags = 0x0001 | 0x4000 | 0x8000 } } };
@@ -39,7 +39,7 @@ internal static class Mouse
         // One notch at a time, like a real wheel: some apps ignore the size of a larger step.
         for (var i = 0; i < Math.Abs(notches); i++)
         {
-            var turn = new Win32.Input { Data = new() { Mouse = new() { Data = unchecked((uint)(120 * Math.Sign(notches))), Flags = 0x0800 } } };
+            var turn = new Win32.Input { Data = new() { Mouse = new() { Data = unchecked((uint)(120 * Math.Sign(notches))), Flags = sideways ? 0x1000u : 0x0800u } } };
             Win32.SendInput(1, &turn, sizeof(Win32.Input));
             Thread.Sleep(15);
         }

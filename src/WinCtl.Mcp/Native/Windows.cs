@@ -32,6 +32,10 @@ internal static unsafe class Windows
     public static (int X, int Y) Origin(WindowInfo window) =>
         Win32.GetWindowRect(window.Handle, out var rect) ? (rect.Left, rect.Top) : throw new WinCtlException($"\"{window.Title}\" has just closed.");
 
+    /// <summary>The middle of the window, measured from its top-left corner.</summary>
+    public static (int X, int Y) Middle(WindowInfo window) =>
+        Win32.GetWindowRect(window.Handle, out var rect) ? ((rect.Right - rect.Left) / 2, (rect.Bottom - rect.Top) / 2) : throw new WinCtlException($"\"{window.Title}\" has just closed.");
+
     /// <summary>True when a click at this screen position lands on the window or one of its popups.</summary>
     public static bool Owns(WindowInfo window, int x, int y)
     {

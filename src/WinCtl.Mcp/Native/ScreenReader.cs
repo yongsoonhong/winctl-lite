@@ -37,12 +37,23 @@ internal static unsafe partial class ScreenReader
     public static List<ScreenItem> Read(IEnumerable<nint> windows, int originX, int originY)
     {
         var items = new List<ScreenItem>();
+        Visit(windows, [], element =>
+        {
+            if (Describe(element, originX, originY) is { } item) items.Add(item);
+            return false;
+        });
+        return items;
+    }
+
+    /// <summary>Shows every control in these windows to the visitor. It returns true to keep one, and then has to free it.</summary>
+    internal static void Visit(IEnumerable<nint> windows, int[] extra, Func<nint, bool> visitor)
+    {
         nint automation = 0, condition = 0, cache = 0;
         try
         {
             automation = CreateAutomation();
             Marshal.ThrowExceptionForHR(Get(automation, ControlViewCondition, &condition));
-            cache = CreateCache(automation);
+            cache = CreateCache(automation, extra);
 
             foreach (var window in windows)
             {
@@ -58,15 +69,15 @@ internal static unsafe partial class ScreenReader
                     {
                         nint element = 0;
                         if (((delegate* unmanaged<nint, int, nint*, int>)Method(found, ArrayItem))(found, i, &element) < 0 || element == 0) continue;
-                        try { if (Describe(element, originX, originY) is { } item) items.Add(item); }
-                        finally { Free(element); }
+                        var keep = false;
+                        try { keep = visitor(element); }
+                        finally { if (!keep) Free(element); }
                     }
                 }
                 finally { Free(found); Free(root); }
             }
         }
         finally { Free(cache); Free(condition); Free(automation); }
-        return items;
     }
 
     internal static nint CreateAutomation()

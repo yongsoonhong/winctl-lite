@@ -4,6 +4,12 @@ using WinCtl.Mcp.Core;
 
 namespace WinCtl.Mcp.Native;
 
+/// <summary>Number counts from left to right, because two displays of the same model also have the same name.</summary>
+internal sealed record DisplayArea(nint Screen, int Number, string Name, Area Work)
+{
+    public override string ToString() => $"{Number} \"{Name}\"";
+}
+
 internal sealed record Display(string Name, string Device, bool On);
 
 /// <summary>Reads and changes which displays are in use, like the Win+P menu but through the Windows display API.</summary>
@@ -62,6 +68,19 @@ internal static unsafe class Displays
             var info = new Win32.MonitorInfo { Size = (uint)sizeof(Win32.MonitorInfo) };
             return (h, Win32.GetMonitorInfo(h, &info) && names.TryGetValue(new string(info.Device), out var found) ? found : []);
         })];
+    }
+
+    /// <summary>The displays as places for windows, from left to right. Work is the part without the taskbar.</summary>
+    public static List<DisplayArea> Areas()
+    {
+        var areas = new List<(nint Screen, string Name, Win32.Rect Work)>();
+        foreach (var (screen, names) in Screens())
+        {
+            var info = new Win32.MonitorInfo { Size = (uint)sizeof(Win32.MonitorInfo) };
+            if (Win32.GetMonitorInfo(screen, &info)) areas.Add((screen, names.Count > 0 ? string.Join(" + ", names) : "Unnamed display", info.Work));
+        }
+        return [.. areas.OrderBy(a => a.Work.Left).ThenBy(a => a.Work.Top)
+            .Select((a, i) => new DisplayArea(a.Screen, i + 1, a.Name, new(a.Work.Left, a.Work.Top, a.Work.Right - a.Work.Left, a.Work.Bottom - a.Work.Top)))];
     }
 
     [UnmanagedCallersOnly]

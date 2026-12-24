@@ -6,7 +6,7 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     public async Task Lists_its_tools()
     {
         var tools = await server.Client.ListToolsAsync();
-        Assert.Equal(["brightness", "click", "close_window", "media", "open_app", "press_shortcut", "read_script", "replay_script", "sound", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
+        Assert.Equal(["arrange_window", "brightness", "click", "close_window", "media", "open_app", "press_shortcut", "read_script", "read_text", "replay_script", "scroll", "sound", "switch_display", "switch_window", "type_text"], tools.Select(t => t.Name).Order());
         Assert.All(tools, t => Assert.False(string.IsNullOrEmpty(t.Description)));
     }
 
@@ -45,6 +45,11 @@ public class ProtocolTests(Server server) : IClassFixture<Server>
     [InlineData("close_window", "query", "no-such-window-7f3a", "No open window matches")]
     [InlineData("click", "button", "middle", "left, right or double")]
     [InlineData("click", "x", 5, "both x and y")]
+    [InlineData("scroll", "direction", "sideways", "down, up, left or right")]
+    [InlineData("read_text", "from", -1, "0 or more")]
+    [InlineData("read_text", "window", "no-such-window-7f3a", "No open window matches")]
+    [InlineData("arrange_window", "window", " ", "Say which window")]
+    [InlineData("arrange_window", "window", "no-such-window-7f3a", "No open window matches")]
     [InlineData("type_text", "text", "", "text is empty")]
     [InlineData("type_text", "text", "a\u001bb", "control characters")]
     [InlineData("close_window", "query", " ", "Say which window")]

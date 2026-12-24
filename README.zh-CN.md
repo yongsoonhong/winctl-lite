@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有十二个工具，只返回文字。
+一个又小又快的 MCP server，让 AI 不用截图、不用 computer use，直接控制 Windows。只有十五个工具，只返回文字。
 
 ![演示：打开计算器，算 7 × 6，打开字符映射表，切回计算器并关闭字符映射表](docs/demo.gif)
 
@@ -10,7 +10,7 @@
 
 - **单个文件：**9 MB 的原生 exe，不用装 Python、Node 或 .NET 运行时。
 - **快：**约 20 ms 启动，按一次快捷键不到 2 ms。
-- **省 token：**只有十二个工具定义和简短的文字结果，不传图片。
+- **省 token：**只有十五个工具定义和简短的文字结果，不传图片。
 
 ## 工具
 
@@ -19,8 +19,11 @@
 | `press_shortcut(keys, window?)` | 按快捷键。指定 `window` 时会先切到该窗口，切换失败就不按。 | `Ctrl+Shift+Space` |
 | `type_text(text, window?, enter?)` | 在光标处输入任何语言的文字，可选输入后按 Enter。中途有别的窗口跑到最前就停止。 | `你好, world` |
 | `click(name?, x?, y?, window?, button?)` | 按名字或位置点击。两者都不给就列出可点的东西和画面上的文字。支持左键、右键、双击。 | `Save` |
+| `scroll(direction, steps?, name?, x?, y?, window?)` | 滚动鼠标滚轮：`down`、`up`、`left`、`right`。默认在窗口中间滚，也可以指定名字或位置。 | `down` |
+| `read_text(name?, window?, from?)` | 读出文本框和文档里写的内容，包括滚出画面的部分。太长就分段读，跳过密码框。 | `Notes` |
 | `open_app(name)` | 按开始菜单里的名称打开程序（包括商店应用），或用完整路径打开本地 `.exe`，并返回新窗口。 | `Calculator` |
 | `switch_window(query?)` | 按标题、进程名或 id 切换窗口。不传参数则列出所有窗口。 | `chrome` |
+| `arrange_window(window, position?, display?)` | 把窗口放到某个屏幕的一半（`left`、`right`、`top`、`bottom`）或四分之一（`top-left` 等），或最大化（`maximize`）、最小化（`minimize`）、还原（`restore`）。只传窗口则显示它在哪里和有哪些屏幕。 | `chrome`、`left`、`2` |
 | `close_window(query)` | 关闭一个窗口，相当于点右上角的 X。程序仍可提示保存，不会强制结束。 | `Notepad` |
 | `switch_display(mode?)` | 切换显示器：只用第一个（`first`）、只用第二个（`second`）、扩展（`extend`）或复制（`duplicate`），等于 `Win+P`。不传参数只显示现状，不做改动。 | `second` |
 | `sound(volume?, muted?, output?)` | 调音量、静音，或换到别的音箱、耳机。不传参数时显示这三项的现状。 | `30`、`true`、`Headphones` |
@@ -102,7 +105,8 @@ click "Send" at 55,177
 - **不要用管理员身份运行它，**也不要用管理员身份运行你的 AI 客户端。否则 AI 也能控制管理员程序，一次失误就可能改动整个系统。
 - **保留确认提示。**除非你信任当前任务，否则请保留客户端对 `press_shortcut`、`type_text`、`click`、`open_app`、`close_window` 和 `replay_script` 的确认提示，允许之前先看清楚要发送什么。
 - `open_app` 不接受参数，也不打开脚本、文档和网络路径。这只能减少误操作，**不是**沙箱，因为 `Win+R` 之类的快捷键仍然可用。
-- 窗口标题和 `click` 列出的名字和文字会发给 AI 客户端，其中可能有私人内容。
+- 窗口标题、`click` 列出的名字和文字，以及 `read_text` 读到的内容会发给 AI 客户端，其中可能有私人内容。`read_text` 也会读到滚出画面的文字。
+- `read_text` 会跳过标明是密码的框，以及名字像“密码”“PIN”的框。有些程序不会标明，所以请先关掉有机密内容的窗口。
 - 脚本是纯文本，可能包含你输入过的内容。只重放自己录的或看过的脚本。
 - 程序不联网，只会写入你录制的脚本文件。
 
@@ -113,6 +117,9 @@ click "Send" at 55,177
 - 如果某个快捷键被别的程序注册为全局快捷键，Windows 会把它交给那个程序，即使你指定了 `window`。
 - 不列出其他虚拟桌面上的窗口。
 - `click` 只能找到程序公开给屏幕阅读器的名字。多数程序和浏览器都有；很多游戏和自绘界面没有，只能用位置点击。
+- `read_text` 只能读程序公开给屏幕阅读器的文字，读不了图片里的字；很长的文档，程序可能只公开一部分。
+- `scroll` 不知道画面有没有真的动，AI 要再读一次窗口才知道。
+- `arrange_window` 不能把窗口缩得比程序允许的更小；不能调大小的窗口只会移动。结果会写明窗口的实际大小。
 - 深色模式、夜间模式和勿扰没有专门的工具，因为 Windows 没有给程序提供正式的设置方法。AI 仍然可以在 Windows 自己的面板里点它们，开关会标明是开还是关；步骤写在 [skill](skills/winctl/SKILL.md) 里。
 - `sound` 切换输出设备，用的是 Windows 声音设置背后的接口，微软没有公开说明它。你为通话单独选的耳机不会被改掉。
 - `media` 只对会把播放信息告诉 Windows 的程序有效，也就是锁屏上能看到歌名的那些。它不能搜歌。

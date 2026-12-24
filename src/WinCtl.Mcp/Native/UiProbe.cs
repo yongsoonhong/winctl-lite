@@ -8,8 +8,7 @@ internal sealed unsafe class UiProbe : IDisposable
 {
     private const int FromPoint = 11, Focused = 12, ControlViewWalker = 14; // IUIAutomation
     private const int Parent = 9; // IUIAutomationTreeWalker
-    private const int CurrentPattern = 16, CachedIsPassword = 67; // IUIAutomationElement
-    private const int ValuePattern = 10002, CurrentValue = 4, TextPattern = 10014, DocumentRange = 7, RangeText = 12;
+    private const int CachedIsPassword = 67; // IUIAutomationElement
     private const int MaxText = 20000;
 
     // Controls that take no text, so letters pressed there are commands, such as the digits in Calculator.
@@ -93,36 +92,7 @@ internal sealed unsafe class UiProbe : IDisposable
         public string? Content()
         {
             if (secret || element == 0) return null;
-            if (Pattern(ValuePattern) is var value and not 0)
-            {
-                try { nint text = 0; if (ScreenReader.Get(value, CurrentValue, &text) >= 0) return Take(text); }
-                finally { ScreenReader.Free(value); }
-            }
-            if (Pattern(TextPattern) is var document and not 0)
-            {
-                nint range = 0;
-                try
-                {
-                    nint text = 0;
-                    if (ScreenReader.Get(document, DocumentRange, &range) >= 0 && range != 0
-                        && ((delegate* unmanaged<nint, int, nint*, int>)ScreenReader.Method(range, RangeText))(range, MaxText + 1, &text) >= 0) return Take(text);
-                }
-                finally { ScreenReader.Free(range); ScreenReader.Free(document); }
-            }
-            return null;
-        }
-
-        private nint Pattern(int id)
-        {
-            nint pattern = 0;
-            return ((delegate* unmanaged<nint, int, nint*, int>)ScreenReader.Method(element, CurrentPattern))(element, id, &pattern) >= 0 ? pattern : 0;
-        }
-
-        private static string? Take(nint text)
-        {
-            if (text == 0) return "";
-            try { return Marshal.PtrToStringBSTR(text) is { Length: <= MaxText } s ? s.ReplaceLineEndings("\n") : null; }
-            finally { Marshal.FreeBSTR(text); }
+            return TextBoxes.Content(element, isDocument: false, MaxText + 1) is { Length: <= MaxText } text ? text.ReplaceLineEndings("\n") : null;
         }
 
         public void Dispose()

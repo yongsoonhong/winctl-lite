@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just twelve tools and plain text.
+A small, fast MCP server that lets an AI control Windows with no screenshots and no computer use: just fifteen tools and plain text.
 
 ![Demo: opening Calculator, computing 7 × 6, opening Character Map, switching back and closing it](docs/demo.gif)
 
@@ -10,7 +10,7 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 
 - **One file.** A 9 MB native exe. No Python, Node or .NET runtime to install.
 - **Fast.** Ready in about 20 ms; a shortcut takes under 2 ms.
-- **Cheap in tokens.** Twelve tool definitions and short text replies, never an image.
+- **Cheap in tokens.** Fifteen tool definitions and short text replies, never an image.
 
 ## Tools
 
@@ -19,8 +19,11 @@ A small, fast MCP server that lets an AI control Windows with no screenshots and
 | `press_shortcut(keys, window?)` | Presses a shortcut. With `window`, it brings that window to the front first and sends nothing if that fails. | `Ctrl+Shift+Space` |
 | `type_text(text, window?, enter?)` | Types text in any language at the cursor, and presses Enter if asked. It stops if another window comes to the front. | `你好, world` |
 | `click(name?, x?, y?, window?, button?)` | Clicks a control by its label, or by position. With neither, lists the controls and the text on screen. Left, right or double click. | `Save` |
+| `scroll(direction, steps?, name?, x?, y?, window?)` | Turns the mouse wheel `down`, `up`, `left` or `right` over the middle of the window, a label or a position. | `down` |
+| `read_text(name?, window?, from?)` | Reads what is written in text boxes and documents, also the part that is scrolled out of view. Long texts come in pieces. Skips password boxes. | `Notes` |
 | `open_app(name)` | Opens an app by its Start menu name (store apps too) or a local `.exe` by full path, and returns its new window. | `Calculator` |
 | `switch_window(query?)` | Brings a window to the front by title, process name or id. With no query, lists the open windows. | `chrome` |
+| `arrange_window(window, position?, display?)` | Moves a window to a half (`left`, `right`, `top`, `bottom`) or quarter (`top-left`, ...) of a display, or uses `maximize`, `minimize` or `restore`. With only a window, shows where it is and the displays. | `chrome`, `left`, `2` |
 | `close_window(query)` | Closes one window, like its X button. The app can still ask to save; it is never ended by force. | `Notepad` |
 | `switch_display(mode?)` | Uses only the `first` display, only the `second`, or both (`extend`, `duplicate`), like `Win+P`. With no mode, shows the displays and changes nothing. | `second` |
 | `sound(volume?, muted?, output?)` | Sets the volume, mutes, or switches to other speakers or headphones. With no arguments, shows all three. | `30`, `true`, `Headphones` |
@@ -102,7 +105,8 @@ This server gives an AI your keyboard and mouse. It can do almost anything that 
 - **Do not run it as administrator,** and do not run your AI client as administrator either. Windows would then let the AI control administrator apps too, and a mistake could change the whole system.
 - **Keep approval prompts on** in your client for `press_shortcut`, `type_text`, `click`, `open_app`, `close_window` and `replay_script` unless you trust the task, and read what will be sent before you allow it.
 - `open_app` takes no arguments and opens no scripts, documents or network paths. This limits mistakes; it is **not** a sandbox, because shortcuts such as `Win+R` still work.
-- Window titles, and the labels and text that `click` lists, are sent to the AI client. They can contain private text.
+- Window titles, the labels and text that `click` lists, and what `read_text` reads are sent to the AI client. They can contain private text. `read_text` also returns text that is scrolled out of view.
+- `read_text` skips boxes that are marked as password boxes or have a label such as "PIN". Some apps do not mark them, so close windows with secrets first.
 - Scripts are plain text and can contain what you typed. Replay only scripts that you recorded or have read.
 - The program makes no network connections. The only files it writes are the scripts that you record.
 
@@ -113,6 +117,9 @@ This server gives an AI your keyboard and mouse. It can do almost anything that 
 - If another program owns a shortcut as a global hotkey, Windows gives it to that program, even when you name a `window`.
 - Windows on other virtual desktops are not listed.
 - `click` finds labels only in apps that publish them for screen readers. Most apps and browsers do; many games and custom interfaces do not, and need a position.
+- `read_text` works in apps that publish their text for screen readers. It does not read pictures of text, and very long documents may be published only in part.
+- `scroll` cannot tell whether something moved; the AI has to read the window again.
+- `arrange_window` cannot make a window smaller than its app allows, and only moves windows that people cannot resize. It reports the size that the window really has.
 - Dark mode, night light and Do Not Disturb have no tool, because Windows offers programs no supported way to set them. The AI can still click them in the Windows panels, where switches are listed as on or off; [the skill](skills/winctl/SKILL.md) has the steps.
 - `sound` switches the output through the interface behind Windows' own sound settings, which Microsoft does not document. A headset that you chose for calls stays the device for calls.
 - `media` works with apps that report to Windows what they play, as on the lock screen. It cannot search for a song.
@@ -143,7 +150,7 @@ Published exe, Windows 11, one PC, measured from a Node client over stdio with [
 
 ### Need more?
 
-[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: twelve tools, no screenshots.
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) does far more, including screenshots, and runs on Python. This project stays small on purpose: fifteen tools, no screenshots.
 
 ## Build and test
 
